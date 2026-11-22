@@ -1,0 +1,523 @@
+"""Store sales (point of sale): receipts, lines and payments.
+
+Per open store and day the number of receipts is Poisson with a rate from store size, city,
+season, weekday and the scale factor. About 40% of receipts are anonymous; identified receipts
+belong to a customer of the store's company (mostly of that store). Business customers buy
+bigger baskets and quantities. Prices are the shelf prices valid on the day; VAT is included.
+Stores sync their receipts to the ERP after closing time, so created_on is that batch time.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from brick_and_batch.core.calendar import opening_hours
+from brick_and_batch.core.clock import US_PER_DAY, US_PER_SECOND, local_instant
+from brick_and_batch.core.ids import allocate_ids_by_company, receipt_numbers
+from brick_and_batch.core.money import line_amount, percent_of, vat_from_gross
+from brick_and_batch.core.rng import keyed_int, keyed_unit
+from brick_and_batch.sim import customers as cust
+from brick_and_batch.sim import outbox
+from brick_and_batch.sim.context import Context
+from brick_and_batch.sim.frame import Masked
+from brick_and_batch.sim.prices import current_prices
+from brick_and_batch.sim.promotions import active_discounts
+from brick_and_batch.sim.reference import vat_units
+from brick_and_batch.world.geo import COUNTRIES, COUNTRY_CODES
+from brick_and_batch.world.network import CLEARANCE_DAYS, traffic_factor
+from brick_and_batch.world.world import season_factors, traffic_season
+
+RECEIPTS_PER_STORE_DAY = 43.0  # at scale factor 1, average store, average day
+ANONYMOUS_SHARE = 0.40
+HOME_STORE_SHARE = 0.80
+CASH_SHARE = {"NL": 0.08, "BE": 0.12, "DE": 0.30, "AT": 0.30, "CH": 0.20, "CZ": 0.25, "PL": 0.25, "SE": 0.03}
+ON_ACCOUNT_SHARE = 0.40
+LATE_SHARE = 0.02
+RETURN_SHARE = 0.03
+RETURNS = "pos_returns"
+CLEARANCE_PERCENT = 300000  # 30% off during the four weeks before a store closes
+MOBILE_SHARE = {
+    "NL": 0.06,
+    "BE": 0.05,
+    "DE": 0.04,
+    "AT": 0.04,
+    "CH": 0.08,
+    "CZ": 0.05,
+    "PL": 0.08,
+    "SE": 0.18,
+}
+
+
+def _quantities(rs, uom: np.ndarray, business: np.ndarray) -> np.ndarray:
+    """Quantities in milli-units by unit of measure."""
+    n = uom.size
+    g_piece = rs.geometric(0.62, n)
+    g_bulk = rs.geometric(0.42, n)
+    meters = np.maximum(1, np.round(rs.lognormal(n, 1.3, 0.6)))
+    m2 = np.maximum(1.0, np.round(rs.lognormal(n, 2.2, 0.55) * 2) / 2)
+    mult = np.where(business, np.ceil(rs.lognormal(n, 0.5, 0.6)), 1.0)
+    q = np.select(
+        [uom == "M", uom == "M2", np.isin(uom, ["BAG", "KG", "L"]), uom == "PAL"],
+        [meters, m2, g_bulk, np.ones(n)],
+        default=g_piece,
+    )
+    q = np.where(uom == "PAL", q, q * mult)
+    return np.round(q * 1000).astype(np.int64)
+
+
+def daily(ctx: Context) -> None:
+    world, day, _seed = ctx.world, ctx.day, ctx.seed
+    net = world.network
+    cat = world.catalog
+    stores = net.stores()
+    factor = traffic_factor(net, ctx.ordinal)[stores]
+    hours = [opening_hours(net.country[s], day) for s in stores]
+    open_ = np.array([h is not None for h in hours]) & (factor > 0)
+    stores, factor = stores[open_], factor[open_]
+    hours = [h for h, o in zip(hours, open_) if o]
+    if not stores.size:
+        return
+    rs = ctx.stream("pos")
+    lam = RECEIPTS_PER_STORE_DAY * ctx.scale * traffic_season(day) * net.traffic[stores] * factor
+    counts = rs.poisson(lam, stores.size)
+    n = int(counts.sum())
+    if n == 0:
+        return
+    s_idx = np.repeat(np.arange(stores.size), counts)  # position in stores
+    wh = stores[s_idx]
+    company = net.company[wh]
+
+    # time of sale: half uniform, half triangular around 60% of the opening window
+    open_s = np.array([h[0] for h in hours])[s_idx]
+    close_s = np.array([h[1] for h in hours])[s_idx]
+    u = rs.uniform(n)
+    tri = (rs.uniform(n) + rs.uniform(n)) / 2 * 1.2
+    frac = np.where(rs.bernoulli(0.5, n), u, np.minimum(tri, 0.999))
+    secs = (open_s + frac * (close_s - open_s - 60)).astype(np.int64)
+    order = np.lexsort((secs, s_idx))
+    s_idx, wh, company, secs = s_idx[order], wh[order], company[order], secs[order]
+    at = local_instant(np.full(n, ctx.ordinal), secs)
+
+    # customers
+    g = ctx.state.group(cust.GROUP)
+    customer = np.zeros(n, dtype=np.int64)
+    is_business = np.zeros(n, dtype=bool)
+    identified = ~rs.bernoulli(ANONYMOUS_SHARE, n)
+    if ctx.state.size(cust.GROUP):
+        active = (~g["deleted"]) & (g["created"] <= ctx.ordinal)
+        w_all = np.where(active, g["weight"], 0.0)
+        home_u = rs.bernoulli(HOME_STORE_SHARE, n)
+        u_pick = rs.uniform(n)
+        for c in np.unique(company):
+            comp_mask = g["company"] == c
+            for sidx in np.unique(s_idx[company == c]):
+                rows = np.nonzero(identified & (s_idx == sidx))[0]
+                if not rows.size:
+                    continue
+                home = comp_mask & (g["home_store"] == net.warehouse_id[stores[sidx]])
+                for sub, pool in ((rows[home_u[rows]], home), (rows[~home_u[rows]], comp_mask)):
+                    if not sub.size:
+                        continue
+                    cand = np.nonzero(pool)[0]
+                    cw = np.cumsum(w_all[cand])
+                    if cand.size == 0 or cw[-1] <= 0:
+                        identified[sub] = False
+                        continue
+                    pick = cand[
+                        np.minimum(np.searchsorted(cw, u_pick[sub] * cw[-1], side="right"), cand.size - 1)
+                    ]
+                    customer[sub] = g["id"][pick]
+                    is_business[sub] = g["type"][pick] == cust.BUSINESS
+                    g["last_buy"][pick] = ctx.ordinal
+    else:
+        identified[:] = False
+
+    # baskets
+    n_lines = np.where(is_business, rs.geometric(0.24, n), rs.geometric(0.46, n))
+    n_lines = np.minimum(n_lines, 40)
+    total_lines = int(n_lines.sum())
+    t_of_line = np.repeat(np.arange(n), n_lines)
+    line_no = np.arange(total_lines) - np.repeat(np.cumsum(n_lines) - n_lines, n_lines) + 1
+    line_business = is_business[t_of_line]
+
+    from brick_and_batch.sim.prices import GROUP as PRICE_GROUP
+
+    launched = (
+        (cat.launch <= ctx.ordinal)
+        & (cat.discontinued > ctx.ordinal)
+        & (ctx.state.group(PRICE_GROUP)["row0"] > 0)
+    )
+    season = season_factors(day)[cat.season]
+    base_w = cat.popularity * season * launched
+    w_priv = np.cumsum(base_w * (1.3 - cat.business_share))
+    w_biz = np.cumsum(base_w * (0.3 + cat.business_share))
+    up = rs.uniform(total_lines)
+    prod = np.where(
+        line_business,
+        np.searchsorted(w_biz, up * w_biz[-1], side="right"),
+        np.searchsorted(w_priv, up * w_priv[-1], side="right"),
+    )
+    prod = np.minimum(prod, cat.size - 1)
+    uom = np.array(cat.uom)[prod]
+    qty = _quantities(rs, uom, line_business)
+
+    # stock: lines are served in time order until the store runs out (no lost-sales records)
+    from brick_and_batch.sim import inventory as inv
+
+    allowed, pair = inv.cut_to_stock(ctx, wh[t_of_line], prod, qty, secs[t_of_line] * 64 + line_no)
+    keep_line = allowed > 0
+    lines_left = np.bincount(t_of_line[keep_line], minlength=n)
+    keep_txn = lines_left > 0
+    if not keep_txn.any():
+        return
+    txn_map = np.cumsum(keep_txn) - 1
+    s_idx, wh, company, secs, at = (
+        s_idx[keep_txn],
+        wh[keep_txn],
+        company[keep_txn],
+        secs[keep_txn],
+        at[keep_txn],
+    )
+    customer, identified, is_business = customer[keep_txn], identified[keep_txn], is_business[keep_txn]
+    close_s = close_s[keep_txn]
+    n = int(keep_txn.sum())
+    t_of_line = txn_map[t_of_line[keep_line]]
+    prod, qty, pair = prod[keep_line], allowed[keep_line], pair[keep_line]
+    line_business = line_business[keep_line]
+    n_lines = lines_left[keep_txn]
+    total_lines = int(n_lines.sum())
+    line_no = np.arange(total_lines) - np.repeat(np.cumsum(n_lines) - n_lines, n_lines) + 1
+
+    # registers and receipt numbers (sequence per store, register and day in time order)
+    regs = np.maximum(net.registers[wh], 1)
+    register = 1 + rs.integers(0, regs, n)
+    key = (s_idx.astype(np.int64) << 8) | register
+    order2 = np.lexsort((secs, key))
+    seq = np.empty(n, dtype=np.int64)
+    sk = key[order2]
+    starts = np.r_[0, np.nonzero(np.diff(sk))[0] + 1]
+    run_len = np.diff(np.r_[starts, n])
+    seq[order2] = np.arange(n) - np.repeat(starts, run_len) + 1
+    receipt = receipt_numbers(np.array(net.code)[wh], register, day, seq)
+    ids = allocate_ids_by_company(ctx.state.counters, "pos_transaction", company)
+
+    line_company = company[t_of_line]
+    line_store = wh[t_of_line]
+    price = np.zeros(total_lines, dtype=np.int64)
+    vat_rate = np.zeros(total_lines, dtype=np.int64)
+    pct = np.zeros(total_lines, dtype=np.int64)
+    promo = np.zeros(total_lines, dtype=np.int64)
+    for c in np.unique(line_company):
+        m = line_company == c
+        price[m] = current_prices(ctx.state, int(c))[prod[m]] * 100
+        country = COUNTRY_CODES[int(c) - 1]
+        std, red = vat_units(country, False, ctx.ordinal), vat_units(country, True, ctx.ordinal)
+        vat_rate[m] = np.where(cat.reduced_vat[prod[m]], red, std)
+        p_pct, p_id = active_discounts(world, int(c), day)
+        pct[m] = p_pct[prod[m]]
+        promo[m] = p_id[prod[m]]
+    clearance = (net.closed[line_store] - ctx.ordinal <= CLEARANCE_DAYS) & (
+        net.closed[line_store] > ctx.ordinal
+    )
+    use_clear = clearance & (pct < CLEARANCE_PERCENT)
+    pct = np.where(use_clear, CLEARANCE_PERCENT, pct)
+    promo = np.where(use_clear, 0, promo)
+    gross = line_amount(price, qty)
+    discount = percent_of(gross, pct)
+    amount = gross - discount
+    _, vat = vat_from_gross(amount, vat_rate)
+    line_ids = allocate_ids_by_company(ctx.state.counters, "pos_transaction_line", line_company)
+
+    total = np.bincount(t_of_line, weights=amount, minlength=n).astype(np.int64)
+    total_vat = np.bincount(t_of_line, weights=vat, minlength=n).astype(np.int64)
+    total_disc = np.bincount(t_of_line, weights=discount, minlength=n).astype(np.int64)
+
+    # sync batch after closing time: 30-150 minutes after close (per store-day)
+    batch_delay = (30 + (np.asarray(net.warehouse_id[wh] % 121))) * 60
+    created = local_instant(np.full(n, ctx.ordinal), close_s + batch_delay) + seq * US_PER_SECOND // 10
+    # about 2% of store-days reach the ERP 1-3 days late (outbox); created_on = actual sync time
+    store_key = net.warehouse_id[wh]
+    late = keyed_unit(ctx.seed, "pos.late", store_key, ctx.ordinal) < LATE_SHARE
+    delay = 1 + keyed_int(ctx.seed, "pos.late.days", 0, 3, store_key, ctx.ordinal)
+    release = ctx.ordinal + np.where(late, delay, 0)
+    created = created + np.where(late, delay, 0) * US_PER_DAY
+    sold_pairs, inverse = np.unique(pair, return_inverse=True)
+    sold = np.bincount(inverse, weights=qty).astype(np.int64)
+    batch_ts = np.zeros(sold_pairs.size, np.int64)
+    np.maximum.at(batch_ts, inverse, created[t_of_line])
+    inv.move(ctx, sold_pairs, -sold, "SALE", batch_ts + US_PER_SECOND, "POS", None)
+
+    outbox.hold(
+        ctx,
+        "erp.pos_transaction",
+        {
+            "pos_transaction_id": ids,
+            "receipt_number": receipt,
+            "store_id": net.warehouse_id[wh],
+            "register_number": register,
+            "transaction_type": "SALE",
+            "customer_id": _masked(customer, ~identified),
+            "business_date": np.full(n, ctx.ordinal),
+            "transaction_at": at,
+            "currency_code": [COUNTRIES[COUNTRY_CODES[int(c) - 1]].currency for c in company],
+            "total_amount": total,
+            "vat_amount": total_vat,
+            "discount_amount": total_disc,
+            "line_count": n_lines,
+            "created_on": created,
+            "modified_on": created,
+        },
+        release,
+    )
+    outbox.hold(
+        ctx,
+        "erp.pos_transaction_line",
+        {
+            "pos_transaction_line_id": line_ids,
+            "pos_transaction_id": ids[t_of_line],
+            "line_number": line_no,
+            "product_id": cat.product_id[prod],
+            "quantity": qty,
+            "unit_price": price,
+            "discount_amount": discount,
+            "line_amount": amount,
+            "vat_rate": vat_rate,
+            "vat_amount": vat,
+            "promotion_id": Masked(promo, promo == 0),
+            "created_on": created[t_of_line],
+            "modified_on": created[t_of_line],
+        },
+        release[t_of_line],
+    )
+
+    # payments
+    countries = np.array([COUNTRY_CODES[int(c) - 1] for c in company])
+    cash = np.array([CASH_SHARE[c] for c in countries])
+    mobile = np.array([MOBILE_SHARE[c] for c in countries])
+    pu = rs.uniform(n)
+    method = np.where(pu < cash, "CASH", np.where(pu < cash + mobile, "MOBILE", "CARD"))
+    # business customers with a credit account (not blocked) pay on account 40% of the time
+    from brick_and_batch.sim import billing
+
+    if is_business.any():
+        cg = ctx.state.group(cust.GROUP)
+        ci = billing._customer_index(ctx, customer)
+        safe = np.maximum(ci, 0)
+        credit_ok = is_business & (ci >= 0) & (cg["credit"][safe] >= 0) & ~cg["blocked"][safe]
+        on_account = credit_ok & (rs.uniform(n) < ON_ACCOUNT_SHARE) & ~late
+        method = np.where(on_account, "ON_ACCOUNT", method)
+        acc = np.nonzero(on_account)[0]
+        if acc.size:
+            lmask = on_account[t_of_line]
+            remap = np.full(n, -1)
+            remap[acc] = np.arange(acc.size)
+            billing.invoice_pos(
+                ctx,
+                ids[acc],
+                company[acc],
+                customer[acc],
+                remap[t_of_line[lmask]],
+                prod[lmask],
+                qty[lmask],
+                amount[lmask],
+                vat_rate[lmask],
+                created[acc] + 3600 * US_PER_SECOND,
+            )
+    ctx.scratch["pos_sales"] = {
+        "ids": ids,
+        "customer": customer,
+        "identified": identified,
+        "total": total,
+        "company": company,
+        "receipt": receipt,
+        "store": np.array(net.code)[wh],
+        "slot": wh,
+        "release": release,
+        "method": method,
+    }
+    _plan_returns(
+        ctx, ids, wh, company, customer, identified, method, t_of_line, prod, qty, price, pct, vat_rate
+    )
+    pay_ids = allocate_ids_by_company(ctx.state.counters, "pos_payment", company)
+    outbox.hold(
+        ctx,
+        "erp.pos_payment",
+        {
+            "pos_payment_id": pay_ids,
+            "pos_transaction_id": ids,
+            "payment_method": method.tolist(),
+            "amount": total,
+            "created_on": created,
+            "modified_on": created,
+        },
+        release,
+    )
+
+
+def _plan_returns(
+    ctx, ids, wh, company, customer, identified, method, t_of_line, prod, qty, price, pct, vat_rate
+) -> None:
+    """About 3% of receipts come back within 30 days with one line (all or one unit)."""
+    from brick_and_batch.core.rng import keyed_int, keyed_unit
+
+    back = (keyed_unit(ctx.seed, "pos.return", ids) < RETURN_SHARE) & (method != "ON_ACCOUNT")
+    if not back.any():
+        return
+    # first line of each returning receipt
+    first_line = np.r_[0, np.nonzero(np.diff(t_of_line))[0] + 1]
+    sel = np.nonzero(back)[0]
+    li = first_line[sel]
+    q = qty[li]
+    units = np.maximum(q // 1000, 1)
+    q = np.where((keyed_unit(ctx.seed, "pos.return.qty", ids[sel]) < 0.4) & (units > 1), 1000, q)
+    day = ctx.ordinal + keyed_int(ctx.seed, "pos.return.day", 1, 31, ids[sel])
+    g = ctx.state.group(RETURNS)
+    if not g:
+        z = np.zeros(0, np.int64)
+        ctx.state.set_group(
+            RETURNS,
+            {
+                k: z
+                for k in (
+                    "orig",
+                    "slot",
+                    "company",
+                    "customer",
+                    "product",
+                    "qty",
+                    "price",
+                    "pct",
+                    "vat_rate",
+                    "cash",
+                    "day",
+                )
+            },
+        )
+    ctx.state.append_rows(
+        RETURNS,
+        {
+            "orig": ids[sel],
+            "slot": wh[sel].astype(np.int64),
+            "company": company[sel].astype(np.int64),
+            "customer": np.where(identified[sel], customer[sel], 0),
+            "product": prod[li].astype(np.int64),
+            "qty": q,
+            "price": price[li],
+            "pct": pct[li],
+            "vat_rate": vat_rate[li],
+            "cash": (method[sel] == "CASH").astype(np.int64),
+            "day": day.astype(np.int64),
+        },
+    )
+
+
+def returns(ctx: Context) -> None:
+    """Store returns referencing the original receipt: negative lines, refund, stock back (10% scrapped)."""
+    from brick_and_batch.core.rng import keyed_unit
+    from brick_and_batch.sim import inventory as inv
+
+    g = ctx.state.group(RETURNS)
+    if not g or not g["orig"].size:
+        return
+    world, day, d = ctx.world, ctx.day, ctx.ordinal
+    net, cat = world.network, world.catalog
+    due = g["day"] <= d
+    open_today = (
+        np.array([opening_hours(net.country[int(s)], day) is not None for s in g["slot"]])
+        & net.open_mask(d)[g["slot"]]
+    )
+    idx = np.nonzero(due & open_today)[0]
+    stale = due & (g["day"] < d - 7)  # store stayed closed: the customer gave up
+    if idx.size:
+        slot, company = g["slot"][idx], g["company"][idx]
+        hours = np.array([opening_hours(net.country[int(s)], day) for s in slot])
+        secs = hours[:, 0] + keyed_int_(
+            ctx, "pos.return.time", hours[:, 1] - hours[:, 0] - 60, g["orig"][idx]
+        )
+        at = local_instant(np.full(idx.size, d), secs)
+        r_ids = allocate_ids_by_company(ctx.state.counters, "pos_transaction", company)
+        seq = 9000 + np.arange(idx.size) + 1
+        receipt = receipt_numbers(np.array(net.code)[slot], np.ones(idx.size, np.int64), day, seq)
+        gross = line_amount(g["price"][idx], g["qty"][idx])
+        amount = gross - percent_of(gross, g["pct"][idx])
+        _, vat = vat_from_gross(amount, g["vat_rate"][idx])
+        close = hours[:, 1]
+        created = (
+            local_instant(np.full(idx.size, d), close + (30 + net.warehouse_id[slot] % 121) * 60)
+            + seq * US_PER_SECOND // 10
+        )
+        cust_id = g["customer"][idx]
+        ctx.out.add_rows(
+            "erp.pos_transaction",
+            {
+                "pos_transaction_id": r_ids,
+                "receipt_number": receipt,
+                "store_id": net.warehouse_id[slot],
+                "register_number": np.ones(idx.size, np.int64),
+                "transaction_type": "RETURN",
+                "customer_id": Masked(cust_id, cust_id == 0),
+                "business_date": np.full(idx.size, d),
+                "transaction_at": at,
+                "currency_code": [COUNTRIES[COUNTRY_CODES[int(c) - 1]].currency for c in company],
+                "total_amount": -amount,
+                "vat_amount": -vat,
+                "discount_amount": -(gross - amount),
+                "line_count": np.ones(idx.size, np.int64),
+                "original_pos_transaction_id": g["orig"][idx],
+                "created_on": created,
+                "modified_on": created,
+            },
+        )
+        ctx.out.add_rows(
+            "erp.pos_transaction_line",
+            {
+                "pos_transaction_line_id": allocate_ids_by_company(
+                    ctx.state.counters, "pos_transaction_line", company
+                ),
+                "pos_transaction_id": r_ids,
+                "line_number": np.ones(idx.size, np.int64),
+                "product_id": cat.product_id[g["product"][idx]],
+                "quantity": -g["qty"][idx],
+                "unit_price": g["price"][idx],
+                "discount_amount": -(gross - amount),
+                "line_amount": -amount,
+                "vat_rate": g["vat_rate"][idx],
+                "vat_amount": -vat,
+                "created_on": created,
+                "modified_on": created,
+            },
+        )
+        ctx.out.add_rows(
+            "erp.pos_payment",
+            {
+                "pos_payment_id": allocate_ids_by_company(ctx.state.counters, "pos_payment", company),
+                "pos_transaction_id": r_ids,
+                "payment_method": np.where(g["cash"][idx] == 1, "CASH", "CARD").tolist(),
+                "amount": -amount,
+                "created_on": created,
+                "modified_on": created,
+            },
+        )
+        pair = inv.lookup(ctx, inv.keys(slot, g["product"][idx]))
+        ok = pair >= 0
+        inv.move(ctx, pair[ok], g["qty"][idx][ok], "CUSTOMER_RETURN", created[ok], "POS", None)
+        scrap = ok & (keyed_unit(ctx.seed, "pos.return.scrap", r_ids) < 0.10)
+        inv.move(
+            ctx, pair[scrap], -g["qty"][idx][scrap], "WRITE_OFF", created[scrap] + US_PER_SECOND, "POS", None
+        )
+        ctx.scratch.setdefault("pos_returns", []).append((company, -amount, -vat))
+    done = np.zeros(g["orig"].size, bool)
+    done[idx] = True
+    done |= stale
+    if done.any():
+        ctx.state.set_group(RETURNS, {k: v[~done] for k, v in g.items()})
+
+
+def keyed_int_(ctx: Context, name: str, span: np.ndarray, keys: np.ndarray) -> np.ndarray:
+    from brick_and_batch.core.rng import keyed_unit
+
+    return np.floor(keyed_unit(ctx.seed, name, keys) * np.maximum(span, 1)).astype(np.int64)
+
+
+def _masked(values: np.ndarray, mask: np.ndarray) -> Masked:
+    return Masked(values, mask)

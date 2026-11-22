@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the tag matches the package version
+        run: |
+          pip install -e ".[dev]"
+          version="$(python -c 'import brick_and_batch; print(brick_and_batch.__version__)')"
+          test "v${version}" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != package ${version}"; exit 1; }
+      - run: ruff check . && ruff format --check .
+      - run: brick-and-batch docs --check
+      - run: pytest
+      - run: python -m build
+      - run: twine check dist/*
+      - name: Test the built wheel in a clean environment
+        run: |
+          python -m venv /tmp/wheel-env
+          /tmp/wheel-env/bin/pip install dist/*.whl pytest
+          /tmp/wheel-env/bin/python -m pytest -p no:cacheprovider
+      - name: Changelog excerpt
+        run: |
+          python - <<'PY'
+          import os, re
+          version = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"^## \[{re.escape(version)}\].*?(?=^## \[|\Z)", text, re.S | re.M)
+          open("release-notes.md", "w", encoding="utf-8").write(m.group(0) if m else f"Release {version}\n")
+          PY
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.whl dist/*.tar.gz notebooks/install_brick_and_batch.ipynb \
+            --title "${GITHUB_REF_NAME}" --notes-file release-notes.md

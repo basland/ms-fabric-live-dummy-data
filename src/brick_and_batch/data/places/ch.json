@@ -1,0 +1,586 @@
+{
+  "country": "CH",
+  "language": "de",
+  "postal_code_format": "NNNN",
+  "cities": [
+    {
+      "name": "Zürich",
+      "region": "Zürich",
+      "population_k": 425,
+      "postal_range": [
+        8001,
+        8099
+      ]
+    },
+    {
+      "name": "Genève",
+      "region": "Genève",
+      "population_k": 205,
+      "postal_range": [
+        1201,
+        1209
+      ]
+    },
+    {
+      "name": "Basel",
+      "region": "Basel-Stadt",
+      "population_k": 175,
+      "postal_range": [
+        4001,
+        4059
+      ]
+    },
+    {
+      "name": "Lausanne",
+      "region": "Vaud",
+      "population_k": 142,
+      "postal_range": [
+        1003,
+        1018
+      ]
+    },
+    {
+      "name": "Bern",
+      "region": "Bern",
+      "population_k": 137,
+      "postal_range": [
+        3001,
+        3030
+      ]
+    },
+    {
+      "name": "Winterthur",
+      "region": "Zürich",
+      "population_k": 118,
+      "postal_range": [
+        8400,
+        8411
+      ]
+    },
+    {
+      "name": "Luzern",
+      "region": "Luzern",
+      "population_k": 83,
+      "postal_range": [
+        6002,
+        6015
+      ]
+    },
+    {
+      "name": "St. Gallen",
+      "region": "St. Gallen",
+      "population_k": 77,
+      "postal_range": [
+        9000,
+        9016
+      ]
+    },
+    {
+      "name": "Lugano",
+      "region": "Ticino",
+      "population_k": 63,
+      "postal_range": [
+        6900,
+        6918
+      ]
+    },
+    {
+      "name": "Biel/Bienne",
+      "region": "Bern",
+      "population_k": 56,
+      "postal_range": [
+        2500,
+        2505
+      ]
+    },
+    {
+      "name": "Thun",
+      "region": "Bern",
+      "population_k": 45,
+      "postal_range": [
+        3600,
+        3609
+      ]
+    },
+    {
+      "name": "Bellinzona",
+      "region": "Ticino",
+      "population_k": 45,
+      "postal_range": [
+        6500,
+        6503
+      ]
+    },
+    {
+      "name": "Neuchâtel",
+      "region": "Neuchâtel",
+      "population_k": 45,
+      "postal_range": [
+        2000,
+        2000
+      ]
+    },
+    {
+      "name": "Köniz",
+      "region": "Bern",
+      "population_k": 43,
+      "postal_range": [
+        3098,
+        3098
+      ]
+    },
+    {
+      "name": "Fribourg",
+      "region": "Fribourg",
+      "population_k": 38,
+      "postal_range": [
+        1700,
+        1708
+      ]
+    },
+    {
+      "name": "Chur",
+      "region": "Graubünden",
+      "population_k": 38,
+      "postal_range": [
+        7000,
+        7007
+      ]
+    },
+    {
+      "name": "La Chaux-de-Fonds",
+      "region": "Neuchâtel",
+      "population_k": 37,
+      "postal_range": [
+        2300,
+        2306
+      ]
+    },
+    {
+      "name": "Schaffhausen",
+      "region": "Schaffhausen",
+      "population_k": 37,
+      "postal_range": [
+        8200,
+        8208
+      ]
+    },
+    {
+      "name": "Uster",
+      "region": "Zürich",
+      "population_k": 36,
+      "postal_range": [
+        8610,
+        8610
+      ]
+    },
+    {
+      "name": "Sion",
+      "region": "Valais",
+      "population_k": 35,
+      "postal_range": [
+        1950,
+        1951
+      ]
+    },
+    {
+      "name": "Emmen",
+      "region": "Luzern",
+      "population_k": 31,
+      "postal_range": [
+        6020,
+        6032
+      ]
+    },
+    {
+      "name": "Zug",
+      "region": "Zug",
+      "population_k": 31,
+      "postal_range": [
+        6300,
+        6304
+      ]
+    },
+    {
+      "name": "Yverdon-les-Bains",
+      "region": "Vaud",
+      "population_k": 30,
+      "postal_range": [
+        1400,
+        1400
+      ]
+    },
+    {
+      "name": "Dübendorf",
+      "region": "Zürich",
+      "population_k": 30,
+      "postal_range": [
+        8600,
+        8600
+      ]
+    },
+    {
+      "name": "Rapperswil-Jona",
+      "region": "St. Gallen",
+      "population_k": 27,
+      "postal_range": [
+        8640,
+        8645
+      ]
+    },
+    {
+      "name": "Montreux",
+      "region": "Vaud",
+      "population_k": 26,
+      "postal_range": [
+        1820,
+        1820
+      ]
+    },
+    {
+      "name": "Frauenfeld",
+      "region": "Thurgau",
+      "population_k": 26,
+      "postal_range": [
+        8500,
+        8500
+      ]
+    },
+    {
+      "name": "Wetzikon",
+      "region": "Zürich",
+      "population_k": 25,
+      "postal_range": [
+        8620,
+        8620
+      ]
+    },
+    {
+      "name": "Baar",
+      "region": "Zug",
+      "population_k": 25,
+      "postal_range": [
+        6340,
+        6340
+      ]
+    },
+    {
+      "name": "Wädenswil",
+      "region": "Zürich",
+      "population_k": 25,
+      "postal_range": [
+        8820,
+        8820
+      ]
+    },
+    {
+      "name": "Wil",
+      "region": "St. Gallen",
+      "population_k": 24,
+      "postal_range": [
+        9500,
+        9500
+      ]
+    },
+    {
+      "name": "Kreuzlingen",
+      "region": "Thurgau",
+      "population_k": 23,
+      "postal_range": [
+        8280,
+        8280
+      ]
+    },
+    {
+      "name": "Aarau",
+      "region": "Aargau",
+      "population_k": 22,
+      "postal_range": [
+        5000,
+        5004
+      ]
+    },
+    {
+      "name": "Nyon",
+      "region": "Vaud",
+      "population_k": 22,
+      "postal_range": [
+        1260,
+        1260
+      ]
+    },
+    {
+      "name": "Riehen",
+      "region": "Basel-Stadt",
+      "population_k": 21,
+      "postal_range": [
+        4125,
+        4125
+      ]
+    },
+    {
+      "name": "Allschwil",
+      "region": "Basel-Landschaft",
+      "population_k": 21,
+      "postal_range": [
+        4123,
+        4123
+      ]
+    },
+    {
+      "name": "Renens",
+      "region": "Vaud",
+      "population_k": 21,
+      "postal_range": [
+        1020,
+        1020
+      ]
+    },
+    {
+      "name": "Baden",
+      "region": "Aargau",
+      "population_k": 20,
+      "postal_range": [
+        5400,
+        5406
+      ]
+    },
+    {
+      "name": "Martigny",
+      "region": "Valais",
+      "population_k": 20,
+      "postal_range": [
+        1920,
+        1920
+      ]
+    },
+    {
+      "name": "Olten",
+      "region": "Solothurn",
+      "population_k": 19,
+      "postal_range": [
+        4600,
+        4600
+      ]
+    },
+    {
+      "name": "Solothurn",
+      "region": "Solothurn",
+      "population_k": 17,
+      "postal_range": [
+        4500,
+        4500
+      ]
+    },
+    {
+      "name": "Locarno",
+      "region": "Ticino",
+      "population_k": 16,
+      "postal_range": [
+        6600,
+        6600
+      ]
+    },
+    {
+      "name": "Herisau",
+      "region": "Appenzell Ausserrhoden",
+      "population_k": 16,
+      "postal_range": [
+        9100,
+        9100
+      ]
+    },
+    {
+      "name": "Liestal",
+      "region": "Basel-Landschaft",
+      "population_k": 15,
+      "postal_range": [
+        4410,
+        4410
+      ]
+    },
+    {
+      "name": "Delémont",
+      "region": "Jura",
+      "population_k": 13,
+      "postal_range": [
+        2800,
+        2800
+      ]
+    }
+  ],
+  "street_names": [
+    "Bahnhofstrasse",
+    "Hauptstrasse",
+    "Dorfstrasse",
+    "Kirchgasse",
+    "Schulstrasse",
+    "Gartenstrasse",
+    "Poststrasse",
+    "Rosenweg",
+    "Birkenweg",
+    "Lindenstrasse",
+    "Seestrasse",
+    "Bergstrasse",
+    "Feldstrasse",
+    "Wiesenstrasse",
+    "Mühlestrasse",
+    "Mattenweg",
+    "Mattenstrasse",
+    "Sonnenbergstrasse",
+    "Sonnenweg",
+    "Kirchweg",
+    "Oberdorfstrasse",
+    "Unterdorfstrasse",
+    "Dorfplatz",
+    "Rainweg",
+    "Rainstrasse",
+    "Bachstrasse",
+    "Bachweg",
+    "Bühlstrasse",
+    "Hofstrasse",
+    "Waldstrasse",
+    "Waldweg",
+    "Steinackerstrasse",
+    "Zelgstrasse",
+    "Zelgweg",
+    "Grabenstrasse",
+    "Ringstrasse",
+    "Neugasse",
+    "Obergasse",
+    "Untergasse",
+    "Marktgasse",
+    "Rathausgasse",
+    "Kreuzstrasse",
+    "Kapellenweg",
+    "Weiherweg",
+    "Jurastrasse",
+    "Alpenstrasse",
+    "Alpenblickstrasse",
+    "Rebbergstrasse",
+    "Rebweg",
+    "Ahornweg",
+    "Eichenweg",
+    "Buchenweg",
+    "Tannenweg",
+    "Lärchenweg",
+    "Föhrenweg",
+    "Gartenweg",
+    "Breitenstrasse",
+    "Allmendstrasse",
+    "Hofackerstrasse",
+    "Riedstrasse",
+    "Riedweg",
+    "Moosstrasse",
+    "Pilatusstrasse",
+    "Säntisstrasse",
+    "Bernstrasse",
+    "Zürcherstrasse",
+    "Luzernerstrasse",
+    "Baslerstrasse",
+    "Landstrasse",
+    "Kantonsstrasse",
+    "Hinterdorfstrasse",
+    "Schützenstrasse",
+    "Sonnmattstrasse",
+    "Brunnmattstrasse",
+    "Rue de la Gare",
+    "Rue du Centre",
+    "Chemin des Vignes",
+    "Route de Lausanne",
+    "Avenue de la Gare",
+    "Rue du Lac",
+    "Chemin du Bois",
+    "Grand-Rue",
+    "Route Principale",
+    "Chemin des Fleurs",
+    "Rue du Midi",
+    "Rue du Temple",
+    "Via Cantonale",
+    "Via San Gottardo",
+    "Via alla Chiesa",
+    "Via Stazione"
+  ],
+  "industrial_street_names": [
+    "Industriestrasse",
+    "Gewerbestrasse",
+    "Gewerbezone",
+    "Industriering",
+    "Gewerbepark",
+    "Werkstrasse",
+    "Fabrikstrasse",
+    "Lagerstrasse",
+    "Industrie Nord",
+    "Industrie Süd",
+    "Zone industrielle",
+    "Route de l'Industrie",
+    "Rue des Artisans",
+    "Via Industria",
+    "Zona industriale"
+  ],
+  "business": {
+    "legal_forms": [
+      {
+        "form": "GmbH",
+        "weight": 0.42
+      },
+      {
+        "form": "AG",
+        "weight": 0.35
+      },
+      {
+        "form": "Sàrl",
+        "weight": 0.1
+      },
+      {
+        "form": "SA",
+        "weight": 0.08
+      },
+      {
+        "form": "Sagl",
+        "weight": 0.05
+      }
+    ],
+    "trade_words": [
+      "Bau",
+      "Bauunternehmung",
+      "Haustechnik",
+      "Malergeschäft",
+      "Bedachungen",
+      "Elektro",
+      "Elektroinstallationen",
+      "Gartenbau",
+      "Sanitär",
+      "Heizung",
+      "Plattenleger",
+      "Zimmerei",
+      "Holzbau",
+      "Schreinerei",
+      "Liegenschaften",
+      "Immobilien",
+      "Gipsergeschäft",
+      "Spenglerei",
+      "Bodenbeläge",
+      "Fensterbau",
+      "Metallbau",
+      "Generalunternehmung",
+      "Innenausbau",
+      "Gebäudetechnik",
+      "Hoch- und Tiefbau",
+      "Sanitär + Heizung",
+      "Construction",
+      "Menuiserie",
+      "Peinture",
+      "Costruzioni"
+    ],
+    "name_templates": [
+      "{last_name} {trade} {legal_form}",
+      "{trade} {last_name} {legal_form}",
+      "{last_name} + {last_name2} {legal_form}",
+      "{last_name} & {last_name2} {trade} {legal_form}",
+      "{trade} {city} {legal_form}",
+      "{last_name} {trade}",
+      "{last_name} & Co. {trade} {legal_form}"
+    ]
+  }
+}

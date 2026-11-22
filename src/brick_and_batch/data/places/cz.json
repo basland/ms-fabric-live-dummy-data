@@ -1,0 +1,582 @@
+{
+  "country": "CZ",
+  "language": "cs",
+  "postal_code_format": "NNN NN",
+  "cities": [
+    {
+      "name": "Praha",
+      "region": "Hlavní město Praha",
+      "population_k": 1360,
+      "postal_range": [
+        10000,
+        19999
+      ]
+    },
+    {
+      "name": "Brno",
+      "region": "Jihomoravský kraj",
+      "population_k": 400,
+      "postal_range": [
+        60200,
+        64400
+      ]
+    },
+    {
+      "name": "Ostrava",
+      "region": "Moravskoslezský kraj",
+      "population_k": 285,
+      "postal_range": [
+        70030,
+        72529
+      ]
+    },
+    {
+      "name": "Plzeň",
+      "region": "Plzeňský kraj",
+      "population_k": 185,
+      "postal_range": [
+        30100,
+        32600
+      ]
+    },
+    {
+      "name": "Liberec",
+      "region": "Liberecký kraj",
+      "population_k": 104,
+      "postal_range": [
+        46001,
+        46015
+      ]
+    },
+    {
+      "name": "Olomouc",
+      "region": "Olomoucký kraj",
+      "population_k": 101,
+      "postal_range": [
+        77200,
+        77900
+      ]
+    },
+    {
+      "name": "České Budějovice",
+      "region": "Jihočeský kraj",
+      "population_k": 97,
+      "postal_range": [
+        37001,
+        37011
+      ]
+    },
+    {
+      "name": "Hradec Králové",
+      "region": "Královéhradecký kraj",
+      "population_k": 93,
+      "postal_range": [
+        50002,
+        50012
+      ]
+    },
+    {
+      "name": "Ústí nad Labem",
+      "region": "Ústecký kraj",
+      "population_k": 91,
+      "postal_range": [
+        40001,
+        40011
+      ]
+    },
+    {
+      "name": "Pardubice",
+      "region": "Pardubický kraj",
+      "population_k": 91,
+      "postal_range": [
+        53002,
+        53012
+      ]
+    },
+    {
+      "name": "Zlín",
+      "region": "Zlínský kraj",
+      "population_k": 75,
+      "postal_range": [
+        76001,
+        76005
+      ]
+    },
+    {
+      "name": "Havířov",
+      "region": "Moravskoslezský kraj",
+      "population_k": 70,
+      "postal_range": [
+        73601,
+        73601
+      ]
+    },
+    {
+      "name": "Kladno",
+      "region": "Středočeský kraj",
+      "population_k": 69,
+      "postal_range": [
+        27201,
+        27204
+      ]
+    },
+    {
+      "name": "Most",
+      "region": "Ústecký kraj",
+      "population_k": 65,
+      "postal_range": [
+        43401,
+        43401
+      ]
+    },
+    {
+      "name": "Opava",
+      "region": "Moravskoslezský kraj",
+      "population_k": 56,
+      "postal_range": [
+        74601,
+        74706
+      ]
+    },
+    {
+      "name": "Frýdek-Místek",
+      "region": "Moravskoslezský kraj",
+      "population_k": 54,
+      "postal_range": [
+        73801,
+        73802
+      ]
+    },
+    {
+      "name": "Jihlava",
+      "region": "Kraj Vysočina",
+      "population_k": 51,
+      "postal_range": [
+        58601,
+        58601
+      ]
+    },
+    {
+      "name": "Karviná",
+      "region": "Moravskoslezský kraj",
+      "population_k": 50,
+      "postal_range": [
+        73301,
+        73506
+      ]
+    },
+    {
+      "name": "Teplice",
+      "region": "Ústecký kraj",
+      "population_k": 50,
+      "postal_range": [
+        41501,
+        41503
+      ]
+    },
+    {
+      "name": "Děčín",
+      "region": "Ústecký kraj",
+      "population_k": 48,
+      "postal_range": [
+        40502,
+        40711
+      ]
+    },
+    {
+      "name": "Karlovy Vary",
+      "region": "Karlovarský kraj",
+      "population_k": 47,
+      "postal_range": [
+        36001,
+        36017
+      ]
+    },
+    {
+      "name": "Chomutov",
+      "region": "Ústecký kraj",
+      "population_k": 47,
+      "postal_range": [
+        43001,
+        43004
+      ]
+    },
+    {
+      "name": "Jablonec nad Nisou",
+      "region": "Liberecký kraj",
+      "population_k": 46,
+      "postal_range": [
+        46601,
+        46606
+      ]
+    },
+    {
+      "name": "Mladá Boleslav",
+      "region": "Středočeský kraj",
+      "population_k": 44,
+      "postal_range": [
+        29301,
+        29306
+      ]
+    },
+    {
+      "name": "Prostějov",
+      "region": "Olomoucký kraj",
+      "population_k": 43,
+      "postal_range": [
+        79601,
+        79607
+      ]
+    },
+    {
+      "name": "Přerov",
+      "region": "Olomoucký kraj",
+      "population_k": 42,
+      "postal_range": [
+        75002,
+        75131
+      ]
+    },
+    {
+      "name": "Česká Lípa",
+      "region": "Liberecký kraj",
+      "population_k": 37,
+      "postal_range": [
+        47001,
+        47006
+      ]
+    },
+    {
+      "name": "Třebíč",
+      "region": "Kraj Vysočina",
+      "population_k": 35,
+      "postal_range": [
+        67401,
+        67401
+      ]
+    },
+    {
+      "name": "Třinec",
+      "region": "Moravskoslezský kraj",
+      "population_k": 34,
+      "postal_range": [
+        73961,
+        73961
+      ]
+    },
+    {
+      "name": "Tábor",
+      "region": "Jihočeský kraj",
+      "population_k": 34,
+      "postal_range": [
+        39001,
+        39003
+      ]
+    },
+    {
+      "name": "Znojmo",
+      "region": "Jihomoravský kraj",
+      "population_k": 33,
+      "postal_range": [
+        66902,
+        66904
+      ]
+    },
+    {
+      "name": "Kolín",
+      "region": "Středočeský kraj",
+      "population_k": 32,
+      "postal_range": [
+        28002,
+        28002
+      ]
+    },
+    {
+      "name": "Příbram",
+      "region": "Středočeský kraj",
+      "population_k": 32,
+      "postal_range": [
+        26101,
+        26105
+      ]
+    },
+    {
+      "name": "Cheb",
+      "region": "Karlovarský kraj",
+      "population_k": 31,
+      "postal_range": [
+        35002,
+        35002
+      ]
+    },
+    {
+      "name": "Písek",
+      "region": "Jihočeský kraj",
+      "population_k": 30,
+      "postal_range": [
+        39701,
+        39701
+      ]
+    },
+    {
+      "name": "Trutnov",
+      "region": "Královéhradecký kraj",
+      "population_k": 30,
+      "postal_range": [
+        54101,
+        54103
+      ]
+    },
+    {
+      "name": "Kroměříž",
+      "region": "Zlínský kraj",
+      "population_k": 28,
+      "postal_range": [
+        76701,
+        76701
+      ]
+    },
+    {
+      "name": "Vsetín",
+      "region": "Zlínský kraj",
+      "population_k": 25,
+      "postal_range": [
+        75501,
+        75501
+      ]
+    },
+    {
+      "name": "Šumperk",
+      "region": "Olomoucký kraj",
+      "population_k": 25,
+      "postal_range": [
+        78701,
+        78701
+      ]
+    },
+    {
+      "name": "Uherské Hradiště",
+      "region": "Zlínský kraj",
+      "population_k": 25,
+      "postal_range": [
+        68601,
+        68606
+      ]
+    },
+    {
+      "name": "Břeclav",
+      "region": "Jihomoravský kraj",
+      "population_k": 25,
+      "postal_range": [
+        69002,
+        69003
+      ]
+    },
+    {
+      "name": "Hodonín",
+      "region": "Jihomoravský kraj",
+      "population_k": 24,
+      "postal_range": [
+        69501,
+        69501
+      ]
+    },
+    {
+      "name": "Litoměřice",
+      "region": "Ústecký kraj",
+      "population_k": 24,
+      "postal_range": [
+        41201,
+        41201
+      ]
+    },
+    {
+      "name": "Havlíčkův Brod",
+      "region": "Kraj Vysočina",
+      "population_k": 23,
+      "postal_range": [
+        58001,
+        58001
+      ]
+    },
+    {
+      "name": "Žďár nad Sázavou",
+      "region": "Kraj Vysočina",
+      "population_k": 20,
+      "postal_range": [
+        59101,
+        59101
+      ]
+    }
+  ],
+  "street_names": [
+    "Nádražní",
+    "Hlavní",
+    "Školní",
+    "Zahradní",
+    "Krátká",
+    "Polní",
+    "Luční",
+    "Lesní",
+    "Sportovní",
+    "Na Výsluní",
+    "Komenského",
+    "Masarykova",
+    "Husova",
+    "Palackého",
+    "Nerudova",
+    "Jiráskova",
+    "Tyršova",
+    "Smetanova",
+    "Dvořákova",
+    "Žižkova",
+    "Havlíčkova",
+    "Purkyňova",
+    "Riegrova",
+    "Revoluční",
+    "Družstevní",
+    "Dlouhá",
+    "Nová",
+    "Úzká",
+    "Příčná",
+    "Okružní",
+    "Sadová",
+    "Lipová",
+    "Březová",
+    "Jabloňová",
+    "Javorová",
+    "Květinová",
+    "Růžová",
+    "Slunečná",
+    "Pražská",
+    "Brněnská",
+    "Vodní",
+    "Mlýnská",
+    "Potoční",
+    "Hřbitovní",
+    "Kostelní",
+    "Na Návsi",
+    "Náměstí Míru",
+    "Náměstí Republiky",
+    "Masarykovo náměstí",
+    "K Lesu",
+    "Na Kopci",
+    "Na Pískách",
+    "U Hřiště",
+    "U Školy",
+    "Za Humny",
+    "Pod Lesem",
+    "V Zahradách",
+    "Na Stráni",
+    "Ke Mlýnu",
+    "Kpt. Jaroše",
+    "Československé armády",
+    "5. května",
+    "28. října",
+    "17. listopadu",
+    "Svatopluka Čecha",
+    "Boženy Němcové",
+    "Bezručova",
+    "Karla Čapka",
+    "Fügnerova",
+    "Sokolská",
+    "Legionářská",
+    "Wolkerova",
+    "Máchova",
+    "Mánesova",
+    "Alšova",
+    "Kollárova",
+    "Šafaříkova",
+    "Jungmannova",
+    "Erbenova",
+    "Fibichova",
+    "Lidická",
+    "Mírová",
+    "Jarní",
+    "Letní",
+    "Zámecká",
+    "Hradní",
+    "Dukelská",
+    "Vrchlického",
+    "Čapkova",
+    "Tylova"
+  ],
+  "industrial_street_names": [
+    "Průmyslová",
+    "Tovární",
+    "Průmyslová zóna",
+    "Technická",
+    "Výrobní",
+    "Strojírenská",
+    "Skladová",
+    "Logistická",
+    "Dělnická",
+    "Vlečková",
+    "Obchodní",
+    "Podnikatelská",
+    "Energetická",
+    "Řemeslnická",
+    "Dopravní"
+  ],
+  "business": {
+    "legal_forms": [
+      {
+        "form": "s.r.o.",
+        "weight": 0.82
+      },
+      {
+        "form": "a.s.",
+        "weight": 0.1
+      },
+      {
+        "form": "v.o.s.",
+        "weight": 0.05
+      },
+      {
+        "form": "k.s.",
+        "weight": 0.03
+      }
+    ],
+    "trade_words": [
+      "Stavby",
+      "Stavební práce",
+      "Elektro",
+      "Elektroinstalace",
+      "Instalatérství",
+      "Topenářství",
+      "Vodo-topo",
+      "Malířství",
+      "Malby a nátěry",
+      "Pokrývačství",
+      "Klempířství",
+      "Tesařství",
+      "Truhlářství",
+      "Zahradnictví",
+      "Zahradní služby",
+      "Obklady a dlažby",
+      "Podlahy",
+      "Sádrokartony",
+      "Zednictví",
+      "Rekonstrukce",
+      "Správa nemovitostí",
+      "Okna a dveře",
+      "Izolace",
+      "Střechy",
+      "Fasády",
+      "Kamenictví",
+      "Zámečnictví",
+      "Výstavba",
+      "Pozemní stavby",
+      "Projekce"
+    ],
+    "name_templates": [
+      "{trade} {last_name} {legal_form}",
+      "{last_name} {trade} {legal_form}",
+      "{last_name} a {last_name2} {legal_form}",
+      "{trade} {last_name} a {last_name2} {legal_form}",
+      "{trade} {city} {legal_form}",
+      "{trade} {last_name}",
+      "{last_name} a syn {legal_form}"
+    ]
+  }
+}

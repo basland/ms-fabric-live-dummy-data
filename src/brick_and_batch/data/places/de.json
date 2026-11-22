@@ -1,0 +1,587 @@
+{
+  "country": "DE",
+  "language": "de",
+  "postal_code_format": "NNNNN",
+  "cities": [
+    {
+      "name": "Berlin",
+      "region": "Berlin",
+      "population_k": 3700,
+      "postal_range": [
+        10115,
+        14199
+      ]
+    },
+    {
+      "name": "Hamburg",
+      "region": "Hamburg",
+      "population_k": 1900,
+      "postal_range": [
+        20095,
+        22769
+      ]
+    },
+    {
+      "name": "München",
+      "region": "Bayern",
+      "population_k": 1500,
+      "postal_range": [
+        80331,
+        81929
+      ]
+    },
+    {
+      "name": "Köln",
+      "region": "Nordrhein-Westfalen",
+      "population_k": 1080,
+      "postal_range": [
+        50667,
+        51149
+      ]
+    },
+    {
+      "name": "Frankfurt am Main",
+      "region": "Hessen",
+      "population_k": 770,
+      "postal_range": [
+        60306,
+        60599
+      ]
+    },
+    {
+      "name": "Stuttgart",
+      "region": "Baden-Württemberg",
+      "population_k": 630,
+      "postal_range": [
+        70173,
+        70629
+      ]
+    },
+    {
+      "name": "Düsseldorf",
+      "region": "Nordrhein-Westfalen",
+      "population_k": 620,
+      "postal_range": [
+        40210,
+        40629
+      ]
+    },
+    {
+      "name": "Leipzig",
+      "region": "Sachsen",
+      "population_k": 620,
+      "postal_range": [
+        4103,
+        4357
+      ]
+    },
+    {
+      "name": "Dortmund",
+      "region": "Nordrhein-Westfalen",
+      "population_k": 590,
+      "postal_range": [
+        44135,
+        44388
+      ]
+    },
+    {
+      "name": "Essen",
+      "region": "Nordrhein-Westfalen",
+      "population_k": 580,
+      "postal_range": [
+        45127,
+        45359
+      ]
+    },
+    {
+      "name": "Bremen",
+      "region": "Bremen",
+      "population_k": 570,
+      "postal_range": [
+        28195,
+        28779
+      ]
+    },
+    {
+      "name": "Dresden",
+      "region": "Sachsen",
+      "population_k": 560,
+      "postal_range": [
+        1067,
+        1328
+      ]
+    },
+    {
+      "name": "Hannover",
+      "region": "Niedersachsen",
+      "population_k": 540,
+      "postal_range": [
+        30159,
+        30669
+      ]
+    },
+    {
+      "name": "Nürnberg",
+      "region": "Bayern",
+      "population_k": 520,
+      "postal_range": [
+        90402,
+        90491
+      ]
+    },
+    {
+      "name": "Duisburg",
+      "region": "Nordrhein-Westfalen",
+      "population_k": 500,
+      "postal_range": [
+        47051,
+        47279
+      ]
+    },
+    {
+      "name": "Wuppertal",
+      "region": "Nordrhein-Westfalen",
+      "population_k": 355,
+      "postal_range": [
+        42103,
+        42399
+      ]
+    },
+    {
+      "name": "Bielefeld",
+      "region": "Nordrhein-Westfalen",
+      "population_k": 335,
+      "postal_range": [
+        33602,
+        33739
+      ]
+    },
+    {
+      "name": "Bonn",
+      "region": "Nordrhein-Westfalen",
+      "population_k": 335,
+      "postal_range": [
+        53111,
+        53229
+      ]
+    },
+    {
+      "name": "Münster",
+      "region": "Nordrhein-Westfalen",
+      "population_k": 320,
+      "postal_range": [
+        48143,
+        48167
+      ]
+    },
+    {
+      "name": "Mannheim",
+      "region": "Baden-Württemberg",
+      "population_k": 315,
+      "postal_range": [
+        68159,
+        68309
+      ]
+    },
+    {
+      "name": "Karlsruhe",
+      "region": "Baden-Württemberg",
+      "population_k": 310,
+      "postal_range": [
+        76131,
+        76229
+      ]
+    },
+    {
+      "name": "Augsburg",
+      "region": "Bayern",
+      "population_k": 300,
+      "postal_range": [
+        86150,
+        86199
+      ]
+    },
+    {
+      "name": "Wiesbaden",
+      "region": "Hessen",
+      "population_k": 280,
+      "postal_range": [
+        65183,
+        65207
+      ]
+    },
+    {
+      "name": "Aachen",
+      "region": "Nordrhein-Westfalen",
+      "population_k": 250,
+      "postal_range": [
+        52062,
+        52080
+      ]
+    },
+    {
+      "name": "Braunschweig",
+      "region": "Niedersachsen",
+      "population_k": 250,
+      "postal_range": [
+        38100,
+        38126
+      ]
+    },
+    {
+      "name": "Kiel",
+      "region": "Schleswig-Holstein",
+      "population_k": 247,
+      "postal_range": [
+        24103,
+        24159
+      ]
+    },
+    {
+      "name": "Chemnitz",
+      "region": "Sachsen",
+      "population_k": 245,
+      "postal_range": [
+        9111,
+        9247
+      ]
+    },
+    {
+      "name": "Halle (Saale)",
+      "region": "Sachsen-Anhalt",
+      "population_k": 240,
+      "postal_range": [
+        6108,
+        6132
+      ]
+    },
+    {
+      "name": "Magdeburg",
+      "region": "Sachsen-Anhalt",
+      "population_k": 240,
+      "postal_range": [
+        39104,
+        39130
+      ]
+    },
+    {
+      "name": "Freiburg im Breisgau",
+      "region": "Baden-Württemberg",
+      "population_k": 235,
+      "postal_range": [
+        79098,
+        79117
+      ]
+    },
+    {
+      "name": "Mainz",
+      "region": "Rheinland-Pfalz",
+      "population_k": 220,
+      "postal_range": [
+        55116,
+        55131
+      ]
+    },
+    {
+      "name": "Lübeck",
+      "region": "Schleswig-Holstein",
+      "population_k": 218,
+      "postal_range": [
+        23552,
+        23570
+      ]
+    },
+    {
+      "name": "Erfurt",
+      "region": "Thüringen",
+      "population_k": 215,
+      "postal_range": [
+        99084,
+        99099
+      ]
+    },
+    {
+      "name": "Rostock",
+      "region": "Mecklenburg-Vorpommern",
+      "population_k": 210,
+      "postal_range": [
+        18055,
+        18147
+      ]
+    },
+    {
+      "name": "Kassel",
+      "region": "Hessen",
+      "population_k": 202,
+      "postal_range": [
+        34117,
+        34134
+      ]
+    },
+    {
+      "name": "Potsdam",
+      "region": "Brandenburg",
+      "population_k": 185,
+      "postal_range": [
+        14467,
+        14482
+      ]
+    },
+    {
+      "name": "Saarbrücken",
+      "region": "Saarland",
+      "population_k": 180,
+      "postal_range": [
+        66111,
+        66133
+      ]
+    },
+    {
+      "name": "Oldenburg",
+      "region": "Niedersachsen",
+      "population_k": 172,
+      "postal_range": [
+        26121,
+        26135
+      ]
+    },
+    {
+      "name": "Osnabrück",
+      "region": "Niedersachsen",
+      "population_k": 167,
+      "postal_range": [
+        49074,
+        49090
+      ]
+    },
+    {
+      "name": "Regensburg",
+      "region": "Bayern",
+      "population_k": 155,
+      "postal_range": [
+        93047,
+        93059
+      ]
+    },
+    {
+      "name": "Würzburg",
+      "region": "Bayern",
+      "population_k": 128,
+      "postal_range": [
+        97070,
+        97084
+      ]
+    },
+    {
+      "name": "Ulm",
+      "region": "Baden-Württemberg",
+      "population_k": 128,
+      "postal_range": [
+        89073,
+        89081
+      ]
+    },
+    {
+      "name": "Koblenz",
+      "region": "Rheinland-Pfalz",
+      "population_k": 115,
+      "postal_range": [
+        56068,
+        56077
+      ]
+    },
+    {
+      "name": "Schwerin",
+      "region": "Mecklenburg-Vorpommern",
+      "population_k": 98,
+      "postal_range": [
+        19053,
+        19063
+      ]
+    },
+    {
+      "name": "Cottbus",
+      "region": "Brandenburg",
+      "population_k": 98,
+      "postal_range": [
+        3042,
+        3055
+      ]
+    }
+  ],
+  "street_names": [
+    "Hauptstraße",
+    "Schulstraße",
+    "Gartenstraße",
+    "Bahnhofstraße",
+    "Dorfstraße",
+    "Bergstraße",
+    "Birkenweg",
+    "Lindenstraße",
+    "Kirchstraße",
+    "Waldstraße",
+    "Ringstraße",
+    "Schillerstraße",
+    "Goethestraße",
+    "Mühlenweg",
+    "Wiesenweg",
+    "Amselweg",
+    "Jahnstraße",
+    "Buchenweg",
+    "Feldstraße",
+    "Friedhofstraße",
+    "Rosenstraße",
+    "Mozartstraße",
+    "Am Sportplatz",
+    "Talstraße",
+    "Kirchweg",
+    "Eichenweg",
+    "Lessingstraße",
+    "Beethovenstraße",
+    "Mittelstraße",
+    "Blumenstraße",
+    "Uhlandstraße",
+    "Wiesenstraße",
+    "Ahornweg",
+    "Poststraße",
+    "Kastanienweg",
+    "Neue Straße",
+    "Tulpenweg",
+    "Am Bahnhof",
+    "Friedrichstraße",
+    "Marktplatz",
+    "Grabenstraße",
+    "Breslauer Straße",
+    "Feldweg",
+    "Lindenweg",
+    "Rosenweg",
+    "Wilhelmstraße",
+    "Erlenweg",
+    "Ackerstraße",
+    "Brunnenstraße",
+    "Kiefernweg",
+    "Tannenweg",
+    "Lerchenweg",
+    "Finkenweg",
+    "Drosselweg",
+    "Meisenweg",
+    "Bachstraße",
+    "Burgstraße",
+    "Mühlstraße",
+    "Am Anger",
+    "Kantstraße",
+    "Heinestraße",
+    "Bismarckstraße",
+    "Kaiserstraße",
+    "Parkstraße",
+    "Am Markt",
+    "Kapellenweg",
+    "Sonnenstraße",
+    "Sonnenweg",
+    "Mühlenstraße",
+    "Steinweg",
+    "Hohe Straße",
+    "Lange Straße",
+    "Kurze Straße",
+    "Grüner Weg",
+    "Am Mühlbach",
+    "Hölderlinstraße",
+    "Fontanestraße",
+    "Eichendorffstraße",
+    "Danziger Straße",
+    "Königsberger Straße",
+    "Weinbergstraße",
+    "Schloßstraße",
+    "Rathausstraße",
+    "Gartenweg",
+    "Bergweg",
+    "Weidenweg",
+    "Ulmenweg",
+    "Holunderweg",
+    "Fliederweg",
+    "Nelkenweg"
+  ],
+  "industrial_street_names": [
+    "Industriestraße",
+    "Gewerbestraße",
+    "Im Gewerbegebiet",
+    "Gewerbepark",
+    "Industriepark",
+    "Am Gewerbepark",
+    "Handwerkerstraße",
+    "Robert-Bosch-Straße",
+    "Carl-Benz-Straße",
+    "Daimlerstraße",
+    "Otto-Hahn-Straße",
+    "Siemensstraße",
+    "Max-Planck-Straße",
+    "Rudolf-Diesel-Straße",
+    "Werkstraße"
+  ],
+  "business": {
+    "legal_forms": [
+      {
+        "form": "GmbH",
+        "weight": 0.6
+      },
+      {
+        "form": "GmbH & Co. KG",
+        "weight": 0.15
+      },
+      {
+        "form": "e.K.",
+        "weight": 0.12
+      },
+      {
+        "form": "UG (haftungsbeschränkt)",
+        "weight": 0.08
+      },
+      {
+        "form": "OHG",
+        "weight": 0.05
+      }
+    ],
+    "trade_words": [
+      "Bau",
+      "Bauunternehmen",
+      "Haustechnik",
+      "Malerbetrieb",
+      "Dachdeckerei",
+      "Elektrotechnik",
+      "Gartenbau",
+      "Sanitär & Heizung",
+      "Fliesenleger",
+      "Zimmerei",
+      "Hausverwaltung",
+      "Schreinerei",
+      "Tischlerei",
+      "Hochbau",
+      "Tiefbau",
+      "Trockenbau",
+      "Stuckateur",
+      "Bedachungen",
+      "Garten- und Landschaftsbau",
+      "Heizungsbau",
+      "Metallbau",
+      "Fensterbau",
+      "Bodenbeläge",
+      "Innenausbau",
+      "Immobilien",
+      "Bausanierung",
+      "Gebäudetechnik",
+      "Holzbau",
+      "Pflasterbau",
+      "Malerwerkstatt"
+    ],
+    "name_templates": [
+      "{last_name} {trade} {legal_form}",
+      "{trade} {last_name} {legal_form}",
+      "{trade} {last_name} & {last_name2} {legal_form}",
+      "{last_name} & {last_name2} {legal_form}",
+      "{trade} {city} {legal_form}",
+      "{last_name} {trade}",
+      "{trade} {last_name} & Söhne {legal_form}",
+      "Gebrüder {last_name} {trade} {legal_form}"
+    ]
+  }
+}

@@ -1,0 +1,587 @@
+{
+  "country": "PL",
+  "language": "pl",
+  "postal_code_format": "NN-NNN",
+  "cities": [
+    {
+      "name": "Warszawa",
+      "region": "Mazowieckie",
+      "population_k": 1860,
+      "postal_range": [
+        1,
+        4999
+      ]
+    },
+    {
+      "name": "Kraków",
+      "region": "Małopolskie",
+      "population_k": 800,
+      "postal_range": [
+        30001,
+        31999
+      ]
+    },
+    {
+      "name": "Wrocław",
+      "region": "Dolnośląskie",
+      "population_k": 675,
+      "postal_range": [
+        50001,
+        54612
+      ]
+    },
+    {
+      "name": "Łódź",
+      "region": "Łódzkie",
+      "population_k": 655,
+      "postal_range": [
+        90001,
+        94413
+      ]
+    },
+    {
+      "name": "Poznań",
+      "region": "Wielkopolskie",
+      "population_k": 540,
+      "postal_range": [
+        60001,
+        61899
+      ]
+    },
+    {
+      "name": "Gdańsk",
+      "region": "Pomorskie",
+      "population_k": 485,
+      "postal_range": [
+        80001,
+        80999
+      ]
+    },
+    {
+      "name": "Szczecin",
+      "region": "Zachodniopomorskie",
+      "population_k": 390,
+      "postal_range": [
+        70001,
+        71899
+      ]
+    },
+    {
+      "name": "Bydgoszcz",
+      "region": "Kujawsko-Pomorskie",
+      "population_k": 330,
+      "postal_range": [
+        85001,
+        85999
+      ]
+    },
+    {
+      "name": "Lublin",
+      "region": "Lubelskie",
+      "population_k": 330,
+      "postal_range": [
+        20001,
+        20999
+      ]
+    },
+    {
+      "name": "Białystok",
+      "region": "Podlaskie",
+      "population_k": 295,
+      "postal_range": [
+        15001,
+        15999
+      ]
+    },
+    {
+      "name": "Katowice",
+      "region": "Śląskie",
+      "population_k": 285,
+      "postal_range": [
+        40001,
+        40999
+      ]
+    },
+    {
+      "name": "Gdynia",
+      "region": "Pomorskie",
+      "population_k": 243,
+      "postal_range": [
+        81001,
+        81599
+      ]
+    },
+    {
+      "name": "Częstochowa",
+      "region": "Śląskie",
+      "population_k": 210,
+      "postal_range": [
+        42200,
+        42299
+      ]
+    },
+    {
+      "name": "Radom",
+      "region": "Mazowieckie",
+      "population_k": 200,
+      "postal_range": [
+        26600,
+        26699
+      ]
+    },
+    {
+      "name": "Rzeszów",
+      "region": "Podkarpackie",
+      "population_k": 197,
+      "postal_range": [
+        35001,
+        35999
+      ]
+    },
+    {
+      "name": "Toruń",
+      "region": "Kujawsko-Pomorskie",
+      "population_k": 195,
+      "postal_range": [
+        87100,
+        87199
+      ]
+    },
+    {
+      "name": "Sosnowiec",
+      "region": "Śląskie",
+      "population_k": 190,
+      "postal_range": [
+        41200,
+        41249
+      ]
+    },
+    {
+      "name": "Kielce",
+      "region": "Świętokrzyskie",
+      "population_k": 185,
+      "postal_range": [
+        25001,
+        25999
+      ]
+    },
+    {
+      "name": "Gliwice",
+      "region": "Śląskie",
+      "population_k": 175,
+      "postal_range": [
+        44100,
+        44199
+      ]
+    },
+    {
+      "name": "Olsztyn",
+      "region": "Warmińsko-Mazurskie",
+      "population_k": 170,
+      "postal_range": [
+        10001,
+        10999
+      ]
+    },
+    {
+      "name": "Zabrze",
+      "region": "Śląskie",
+      "population_k": 170,
+      "postal_range": [
+        41800,
+        41819
+      ]
+    },
+    {
+      "name": "Bielsko-Biała",
+      "region": "Śląskie",
+      "population_k": 168,
+      "postal_range": [
+        43300,
+        43399
+      ]
+    },
+    {
+      "name": "Zielona Góra",
+      "region": "Lubuskie",
+      "population_k": 140,
+      "postal_range": [
+        65001,
+        65999
+      ]
+    },
+    {
+      "name": "Rybnik",
+      "region": "Śląskie",
+      "population_k": 135,
+      "postal_range": [
+        44200,
+        44299
+      ]
+    },
+    {
+      "name": "Opole",
+      "region": "Opolskie",
+      "population_k": 126,
+      "postal_range": [
+        45001,
+        45999
+      ]
+    },
+    {
+      "name": "Tychy",
+      "region": "Śląskie",
+      "population_k": 125,
+      "postal_range": [
+        43100,
+        43149
+      ]
+    },
+    {
+      "name": "Gorzów Wielkopolski",
+      "region": "Lubuskie",
+      "population_k": 122,
+      "postal_range": [
+        66400,
+        66499
+      ]
+    },
+    {
+      "name": "Elbląg",
+      "region": "Warmińsko-Mazurskie",
+      "population_k": 118,
+      "postal_range": [
+        82300,
+        82399
+      ]
+    },
+    {
+      "name": "Płock",
+      "region": "Mazowieckie",
+      "population_k": 117,
+      "postal_range": [
+        9400,
+        9499
+      ]
+    },
+    {
+      "name": "Wałbrzych",
+      "region": "Dolnośląskie",
+      "population_k": 110,
+      "postal_range": [
+        58300,
+        58399
+      ]
+    },
+    {
+      "name": "Włocławek",
+      "region": "Kujawsko-Pomorskie",
+      "population_k": 108,
+      "postal_range": [
+        87800,
+        87899
+      ]
+    },
+    {
+      "name": "Tarnów",
+      "region": "Małopolskie",
+      "population_k": 107,
+      "postal_range": [
+        33100,
+        33199
+      ]
+    },
+    {
+      "name": "Koszalin",
+      "region": "Zachodniopomorskie",
+      "population_k": 106,
+      "postal_range": [
+        75001,
+        75999
+      ]
+    },
+    {
+      "name": "Legnica",
+      "region": "Dolnośląskie",
+      "population_k": 99,
+      "postal_range": [
+        59200,
+        59299
+      ]
+    },
+    {
+      "name": "Kalisz",
+      "region": "Wielkopolskie",
+      "population_k": 98,
+      "postal_range": [
+        62800,
+        62899
+      ]
+    },
+    {
+      "name": "Grudziądz",
+      "region": "Kujawsko-Pomorskie",
+      "population_k": 92,
+      "postal_range": [
+        86300,
+        86399
+      ]
+    },
+    {
+      "name": "Słupsk",
+      "region": "Pomorskie",
+      "population_k": 90,
+      "postal_range": [
+        76200,
+        76299
+      ]
+    },
+    {
+      "name": "Nowy Sącz",
+      "region": "Małopolskie",
+      "population_k": 83,
+      "postal_range": [
+        33300,
+        33399
+      ]
+    },
+    {
+      "name": "Jelenia Góra",
+      "region": "Dolnośląskie",
+      "population_k": 78,
+      "postal_range": [
+        58500,
+        58599
+      ]
+    },
+    {
+      "name": "Siedlce",
+      "region": "Mazowieckie",
+      "population_k": 77,
+      "postal_range": [
+        8100,
+        8199
+      ]
+    },
+    {
+      "name": "Konin",
+      "region": "Wielkopolskie",
+      "population_k": 72,
+      "postal_range": [
+        62500,
+        62599
+      ]
+    },
+    {
+      "name": "Piotrków Trybunalski",
+      "region": "Łódzkie",
+      "population_k": 72,
+      "postal_range": [
+        97300,
+        97399
+      ]
+    },
+    {
+      "name": "Suwałki",
+      "region": "Podlaskie",
+      "population_k": 69,
+      "postal_range": [
+        16400,
+        16499
+      ]
+    },
+    {
+      "name": "Zamość",
+      "region": "Lubelskie",
+      "population_k": 61,
+      "postal_range": [
+        22400,
+        22499
+      ]
+    },
+    {
+      "name": "Przemyśl",
+      "region": "Podkarpackie",
+      "population_k": 59,
+      "postal_range": [
+        37700,
+        37799
+      ]
+    }
+  ],
+  "street_names": [
+    "ul. Polna",
+    "ul. Leśna",
+    "ul. Słoneczna",
+    "ul. Krótka",
+    "ul. Szkolna",
+    "ul. Ogrodowa",
+    "ul. Lipowa",
+    "ul. Brzozowa",
+    "ul. Łąkowa",
+    "ul. Kwiatowa",
+    "ul. Kościelna",
+    "ul. Sosnowa",
+    "ul. Zielona",
+    "ul. Parkowa",
+    "ul. Akacjowa",
+    "ul. Kolejowa",
+    "ul. Spacerowa",
+    "ul. Klonowa",
+    "ul. Wiśniowa",
+    "ul. Mickiewicza",
+    "ul. Słowackiego",
+    "ul. Kościuszki",
+    "ul. Sienkiewicza",
+    "ul. Kopernika",
+    "ul. Prusa",
+    "ul. Żeromskiego",
+    "ul. Reymonta",
+    "ul. Konopnickiej",
+    "ul. Chopina",
+    "ul. Moniuszki",
+    "ul. Piłsudskiego",
+    "ul. Jana Pawła II",
+    "ul. 3 Maja",
+    "ul. 11 Listopada",
+    "ul. Długa",
+    "ul. Krakowska",
+    "ul. Warszawska",
+    "ul. Poznańska",
+    "ul. Lubelska",
+    "ul. Wojska Polskiego",
+    "ul. Armii Krajowej",
+    "ul. Mostowa",
+    "ul. Rzeczna",
+    "ul. Wodna",
+    "ul. Młyńska",
+    "ul. Cmentarna",
+    "ul. Nowa",
+    "ul. Wąska",
+    "ul. Boczna",
+    "ul. Graniczna",
+    "ul. Dworcowa",
+    "ul. Środkowa",
+    "ul. Wschodnia",
+    "ul. Zachodnia",
+    "ul. Północna",
+    "ul. Południowa",
+    "ul. Jasna",
+    "ul. Cicha",
+    "ul. Spokojna",
+    "ul. Wesoła",
+    "ul. Rolna",
+    "ul. Sportowa",
+    "ul. Harcerska",
+    "ul. Wiejska",
+    "ul. Kasztanowa",
+    "ul. Jaśminowa",
+    "ul. Różana",
+    "ul. Słowików",
+    "ul. Jodłowa",
+    "ul. Bukowa",
+    "ul. Dębowa",
+    "ul. Wierzbowa",
+    "ul. Topolowa",
+    "ul. Jarzębinowa",
+    "ul. Malinowa",
+    "ul. Konwaliowa",
+    "ul. Fiołkowa",
+    "ul. Tulipanowa",
+    "ul. Kilińskiego",
+    "ul. Traugutta",
+    "ul. Kasprowicza",
+    "ul. Batorego",
+    "ul. Okrzei",
+    "ul. Matejki",
+    "ul. Grunwaldzka",
+    "ul. Ogrodnicza",
+    "ul. Miodowa",
+    "ul. Pogodna",
+    "ul. Strażacka",
+    "ul. Żwirki i Wigury"
+  ],
+  "industrial_street_names": [
+    "ul. Przemysłowa",
+    "ul. Fabryczna",
+    "ul. Składowa",
+    "ul. Magazynowa",
+    "ul. Rzemieślnicza",
+    "ul. Techniczna",
+    "ul. Produkcyjna",
+    "ul. Logistyczna",
+    "ul. Handlowa",
+    "ul. Usługowa",
+    "ul. Transportowa",
+    "ul. Energetyczna",
+    "ul. Hutnicza",
+    "ul. Budowlana",
+    "ul. Inwestycyjna"
+  ],
+  "business": {
+    "legal_forms": [
+      {
+        "form": "sp. z o.o.",
+        "weight": 0.6
+      },
+      {
+        "form": "s.c.",
+        "weight": 0.15
+      },
+      {
+        "form": "sp.j.",
+        "weight": 0.12
+      },
+      {
+        "form": "sp.k.",
+        "weight": 0.08
+      },
+      {
+        "form": "S.A.",
+        "weight": 0.05
+      }
+    ],
+    "trade_words": [
+      "Budownictwo",
+      "Usługi Budowlane",
+      "Przedsiębiorstwo Budowlane",
+      "Instalacje",
+      "Instalacje Sanitarne",
+      "Hydraulika",
+      "Elektroinstalacje",
+      "Instalatorstwo Elektryczne",
+      "Usługi Malarskie",
+      "Dekarstwo",
+      "Pokrycia Dachowe",
+      "Ciesielstwo",
+      "Stolarstwo",
+      "Stolarka Okienna",
+      "Usługi Ogrodnicze",
+      "Glazurnictwo",
+      "Posadzki",
+      "Wykończenia Wnętrz",
+      "Remonty",
+      "Remonty i Wykończenia",
+      "Brukarstwo",
+      "Zarządzanie Nieruchomościami",
+      "Nieruchomości",
+      "Termoizolacje",
+      "Elewacje",
+      "Kamieniarstwo",
+      "Ślusarstwo",
+      "Docieplenia",
+      "Roboty Ziemne",
+      "Budowa Domów"
+    ],
+    "name_templates": [
+      "{trade} {last_name} {legal_form}",
+      "{last_name} {trade} {legal_form}",
+      "{trade} {last_name} i {last_name2} {legal_form}",
+      "{last_name} i Syn {legal_form}",
+      "{trade} {city} {legal_form}",
+      "{last_name}-Bud {legal_form}",
+      "P.H.U. {last_name}",
+      "{trade} {last_name}"
+    ]
+  }
+}

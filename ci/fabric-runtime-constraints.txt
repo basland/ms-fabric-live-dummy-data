@@ -1,0 +1,4 @@
+# Fabric Python notebook kernel (jupyter_python) library versions.
+# Placeholder until the Fabric platform spike records the real versions (M1b.2).
+numpy==2.4.1
+pyarrow==24.0.0

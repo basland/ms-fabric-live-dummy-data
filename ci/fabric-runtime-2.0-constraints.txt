@@ -1,0 +1,11 @@
+# Microsoft Fabric Runtime 2.0 (GA, default runtime) — Spark side.
+# Sources: learn.microsoft.com/fabric/data-engineering/runtime-2-0 and the Runtime 2.0
+# release notes in github.com/microsoft/synapse-spark-runtime (Spark 4.1.1, Delta Lake 4.2,
+# Python 3.13, Java 21, Scala 2.13). Fabric ships its own builds of pyspark and Delta; the
+# pins below are the matching open-source releases.
+# This is the only place to update when Fabric moves the runtime forward.
+pyspark==4.1.1
+delta-spark==4.2.0
+numpy==2.4.1
+pyarrow==24.0.0
+pandas==2.3.3

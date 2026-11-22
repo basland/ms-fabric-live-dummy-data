@@ -1,0 +1,582 @@
+{
+  "country": "SE",
+  "language": "sv",
+  "postal_code_format": "NNN NN",
+  "cities": [
+    {
+      "name": "Stockholm",
+      "region": "Stockholms län",
+      "population_k": 980,
+      "postal_range": [
+        10000,
+        19999
+      ]
+    },
+    {
+      "name": "Göteborg",
+      "region": "Västra Götalands län",
+      "population_k": 600,
+      "postal_range": [
+        40010,
+        41878
+      ]
+    },
+    {
+      "name": "Malmö",
+      "region": "Skåne län",
+      "population_k": 360,
+      "postal_range": [
+        20000,
+        21877
+      ]
+    },
+    {
+      "name": "Uppsala",
+      "region": "Uppsala län",
+      "population_k": 240,
+      "postal_range": [
+        75000,
+        75757
+      ]
+    },
+    {
+      "name": "Linköping",
+      "region": "Östergötlands län",
+      "population_k": 165,
+      "postal_range": [
+        58000,
+        58937
+      ]
+    },
+    {
+      "name": "Västerås",
+      "region": "Västmanlands län",
+      "population_k": 158,
+      "postal_range": [
+        72000,
+        72596
+      ]
+    },
+    {
+      "name": "Örebro",
+      "region": "Örebro län",
+      "population_k": 157,
+      "postal_range": [
+        70000,
+        70385
+      ]
+    },
+    {
+      "name": "Helsingborg",
+      "region": "Skåne län",
+      "population_k": 150,
+      "postal_range": [
+        25000,
+        25669
+      ]
+    },
+    {
+      "name": "Norrköping",
+      "region": "Östergötlands län",
+      "population_k": 145,
+      "postal_range": [
+        60000,
+        60597
+      ]
+    },
+    {
+      "name": "Jönköping",
+      "region": "Jönköpings län",
+      "population_k": 145,
+      "postal_range": [
+        55000,
+        55626
+      ]
+    },
+    {
+      "name": "Umeå",
+      "region": "Västerbottens län",
+      "population_k": 132,
+      "postal_range": [
+        90000,
+        90799
+      ]
+    },
+    {
+      "name": "Lund",
+      "region": "Skåne län",
+      "population_k": 128,
+      "postal_range": [
+        22000,
+        22739
+      ]
+    },
+    {
+      "name": "Borås",
+      "region": "Västra Götalands län",
+      "population_k": 115,
+      "postal_range": [
+        50000,
+        50764
+      ]
+    },
+    {
+      "name": "Eskilstuna",
+      "region": "Södermanlands län",
+      "population_k": 107,
+      "postal_range": [
+        63000,
+        63519
+      ]
+    },
+    {
+      "name": "Halmstad",
+      "region": "Hallands län",
+      "population_k": 104,
+      "postal_range": [
+        30000,
+        30596
+      ]
+    },
+    {
+      "name": "Gävle",
+      "region": "Gävleborgs län",
+      "population_k": 103,
+      "postal_range": [
+        80000,
+        80646
+      ]
+    },
+    {
+      "name": "Södertälje",
+      "region": "Stockholms län",
+      "population_k": 100,
+      "postal_range": [
+        15100,
+        15259
+      ]
+    },
+    {
+      "name": "Sundsvall",
+      "region": "Västernorrlands län",
+      "population_k": 99,
+      "postal_range": [
+        85000,
+        85753
+      ]
+    },
+    {
+      "name": "Växjö",
+      "region": "Kronobergs län",
+      "population_k": 97,
+      "postal_range": [
+        35000,
+        35596
+      ]
+    },
+    {
+      "name": "Karlstad",
+      "region": "Värmlands län",
+      "population_k": 96,
+      "postal_range": [
+        65000,
+        65673
+      ]
+    },
+    {
+      "name": "Kristianstad",
+      "region": "Skåne län",
+      "population_k": 86,
+      "postal_range": [
+        29100,
+        29195
+      ]
+    },
+    {
+      "name": "Luleå",
+      "region": "Norrbottens län",
+      "population_k": 79,
+      "postal_range": [
+        97100,
+        97599
+      ]
+    },
+    {
+      "name": "Skellefteå",
+      "region": "Västerbottens län",
+      "population_k": 75,
+      "postal_range": [
+        93100,
+        93199
+      ]
+    },
+    {
+      "name": "Kalmar",
+      "region": "Kalmar län",
+      "population_k": 70,
+      "postal_range": [
+        39100,
+        39599
+      ]
+    },
+    {
+      "name": "Karlskrona",
+      "region": "Blekinge län",
+      "population_k": 67,
+      "postal_range": [
+        37100,
+        37199
+      ]
+    },
+    {
+      "name": "Varberg",
+      "region": "Hallands län",
+      "population_k": 66,
+      "postal_range": [
+        43200,
+        43299
+      ]
+    },
+    {
+      "name": "Östersund",
+      "region": "Jämtlands län",
+      "population_k": 64,
+      "postal_range": [
+        83100,
+        83199
+      ]
+    },
+    {
+      "name": "Norrtälje",
+      "region": "Stockholms län",
+      "population_k": 63,
+      "postal_range": [
+        76100,
+        76199
+      ]
+    },
+    {
+      "name": "Trollhättan",
+      "region": "Västra Götalands län",
+      "population_k": 59,
+      "postal_range": [
+        46100,
+        46199
+      ]
+    },
+    {
+      "name": "Falun",
+      "region": "Dalarnas län",
+      "population_k": 59,
+      "postal_range": [
+        79100,
+        79199
+      ]
+    },
+    {
+      "name": "Nyköping",
+      "region": "Södermanlands län",
+      "population_k": 58,
+      "postal_range": [
+        61100,
+        61199
+      ]
+    },
+    {
+      "name": "Skövde",
+      "region": "Västra Götalands län",
+      "population_k": 57,
+      "postal_range": [
+        54100,
+        54199
+      ]
+    },
+    {
+      "name": "Uddevalla",
+      "region": "Västra Götalands län",
+      "population_k": 57,
+      "postal_range": [
+        45100,
+        45199
+      ]
+    },
+    {
+      "name": "Örnsköldsvik",
+      "region": "Västernorrlands län",
+      "population_k": 56,
+      "postal_range": [
+        89100,
+        89199
+      ]
+    },
+    {
+      "name": "Borlänge",
+      "region": "Dalarnas län",
+      "population_k": 52,
+      "postal_range": [
+        78100,
+        78199
+      ]
+    },
+    {
+      "name": "Landskrona",
+      "region": "Skåne län",
+      "population_k": 46,
+      "postal_range": [
+        26100,
+        26199
+      ]
+    },
+    {
+      "name": "Enköping",
+      "region": "Uppsala län",
+      "population_k": 46,
+      "postal_range": [
+        74500,
+        74599
+      ]
+    },
+    {
+      "name": "Motala",
+      "region": "Östergötlands län",
+      "population_k": 44,
+      "postal_range": [
+        59100,
+        59199
+      ]
+    },
+    {
+      "name": "Piteå",
+      "region": "Norrbottens län",
+      "population_k": 42,
+      "postal_range": [
+        94100,
+        94199
+      ]
+    },
+    {
+      "name": "Lidköping",
+      "region": "Västra Götalands län",
+      "population_k": 40,
+      "postal_range": [
+        53100,
+        53199
+      ]
+    },
+    {
+      "name": "Hudiksvall",
+      "region": "Gävleborgs län",
+      "population_k": 37,
+      "postal_range": [
+        82400,
+        82499
+      ]
+    },
+    {
+      "name": "Ystad",
+      "region": "Skåne län",
+      "population_k": 31,
+      "postal_range": [
+        27100,
+        27199
+      ]
+    },
+    {
+      "name": "Visby",
+      "region": "Gotlands län",
+      "population_k": 24,
+      "postal_range": [
+        62100,
+        62199
+      ]
+    },
+    {
+      "name": "Kiruna",
+      "region": "Norrbottens län",
+      "population_k": 23,
+      "postal_range": [
+        98100,
+        98199
+      ]
+    },
+    {
+      "name": "Mora",
+      "region": "Dalarnas län",
+      "population_k": 20,
+      "postal_range": [
+        79200,
+        79299
+      ]
+    }
+  ],
+  "street_names": [
+    "Storgatan",
+    "Kyrkogatan",
+    "Drottninggatan",
+    "Kungsgatan",
+    "Skolgatan",
+    "Järnvägsgatan",
+    "Stationsgatan",
+    "Nygatan",
+    "Västra vägen",
+    "Södra vägen",
+    "Norra vägen",
+    "Östra vägen",
+    "Parkvägen",
+    "Skogsvägen",
+    "Björkvägen",
+    "Ringvägen",
+    "Granvägen",
+    "Tallvägen",
+    "Ekvägen",
+    "Lindvägen",
+    "Lönnvägen",
+    "Aspvägen",
+    "Rönnvägen",
+    "Almvägen",
+    "Hagvägen",
+    "Ängsvägen",
+    "Backvägen",
+    "Bergsvägen",
+    "Sjövägen",
+    "Strandvägen",
+    "Strandgatan",
+    "Hamngatan",
+    "Torggatan",
+    "Bruksgatan",
+    "Bryggargatan",
+    "Smedjegatan",
+    "Trädgårdsgatan",
+    "Prästgatan",
+    "Klostergatan",
+    "Långgatan",
+    "Tvärgatan",
+    "Bangatan",
+    "Idrottsvägen",
+    "Skolvägen",
+    "Kyrkvägen",
+    "Byvägen",
+    "Gamla vägen",
+    "Gamla landsvägen",
+    "Kvarnvägen",
+    "Kvarngatan",
+    "Mejerivägen",
+    "Solvägen",
+    "Rosenvägen",
+    "Liljevägen",
+    "Violvägen",
+    "Blåklintsvägen",
+    "Prästkragevägen",
+    "Vitsippsvägen",
+    "Blåbärsvägen",
+    "Lingonvägen",
+    "Hallonvägen",
+    "Furuvägen",
+    "Ekbacken",
+    "Björkbacken",
+    "Lärkvägen",
+    "Trastvägen",
+    "Svanvägen",
+    "Fasanvägen",
+    "Ugglevägen",
+    "Hjortvägen",
+    "Älgvägen",
+    "Rävvägen",
+    "Villagatan",
+    "Villavägen",
+    "Fridhemsgatan",
+    "Södergatan",
+    "Norra Storgatan",
+    "Västra Storgatan",
+    "Östra Långgatan",
+    "Kungsvägen",
+    "Drottningvägen",
+    "Prinsgatan",
+    "Stortorget",
+    "Badhusgatan",
+    "Brogatan",
+    "Ågatan",
+    "Åvägen",
+    "Sjögatan",
+    "Hantverkargatan",
+    "Fabriksgatan"
+  ],
+  "industrial_street_names": [
+    "Industrigatan",
+    "Industrivägen",
+    "Verkstadsgatan",
+    "Företagsvägen",
+    "Hantverksvägen",
+    "Montörgatan",
+    "Svetsarvägen",
+    "Mekanikervägen",
+    "Lagervägen",
+    "Transportvägen",
+    "Truckvägen",
+    "Smedvägen",
+    "Förrådsvägen",
+    "Terminalvägen",
+    "Grossistvägen"
+  ],
+  "business": {
+    "legal_forms": [
+      {
+        "form": "AB",
+        "weight": 0.8
+      },
+      {
+        "form": "HB",
+        "weight": 0.12
+      },
+      {
+        "form": "KB",
+        "weight": 0.05
+      },
+      {
+        "form": "ek. för.",
+        "weight": 0.03
+      }
+    ],
+    "trade_words": [
+      "Bygg",
+      "Byggnads",
+      "Byggservice",
+      "Bygg & Montage",
+      "Bygg & Renovering",
+      "Rör",
+      "VVS",
+      "Rörservice",
+      "Måleri",
+      "Tak",
+      "Takläggning",
+      "Plåtslageri",
+      "El",
+      "Elinstallationer",
+      "Elteknik",
+      "Trädgård",
+      "Mark & Trädgård",
+      "Markentreprenad",
+      "Kakel & Klinker",
+      "Plattsättning",
+      "Snickeri",
+      "Golv",
+      "Fastigheter",
+      "Fastighetsförvaltning",
+      "Fönster & Dörrar",
+      "Isolering",
+      "Mureri",
+      "Entreprenad",
+      "Schakt",
+      "Värme & Sanitet"
+    ],
+    "name_templates": [
+      "{last_name}s {trade} {legal_form}",
+      "{last_name} {trade} {legal_form}",
+      "{last_name} & {last_name2} {trade} {legal_form}",
+      "{city} {trade} {legal_form}",
+      "Bröderna {last_name} {trade} {legal_form}",
+      "{trade} i {city} {legal_form}",
+      "{last_name}s {trade}"
+    ]
+  }
+}

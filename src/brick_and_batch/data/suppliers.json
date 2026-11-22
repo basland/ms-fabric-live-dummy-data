@@ -1,0 +1,2191 @@
+{
+  "suppliers": [
+    {
+      "name": "Fortecem Handel GesmbH",
+      "country": "AT",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Fortecem",
+        "Vernholt"
+      ],
+      "departments": [
+        "D01",
+        "D02",
+        "D05"
+      ]
+    },
+    {
+      "name": "Donaustein Industries GesmbH",
+      "country": "AT",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        5,
+        10
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Lambdatek"
+      ],
+      "departments": [
+        "D03"
+      ]
+    },
+    {
+      "name": "Treppenhof Handel GesmbH",
+      "country": "AT",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        5,
+        9
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Treppenhof"
+      ],
+      "departments": [
+        "D05"
+      ]
+    },
+    {
+      "name": "Lasurio Werke GmbH",
+      "country": "AT",
+      "currency": "EUR",
+      "payment_terms_days": 14,
+      "lead_time_days": [
+        3,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Lasurio"
+      ],
+      "departments": [
+        "D02",
+        "D07"
+      ]
+    },
+    {
+      "name": "Alpenmark Industries GmbH",
+      "country": "AT",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        4,
+        7
+      ],
+      "order_weekdays": [
+        2,
+        4
+      ],
+      "brands": [
+        "Torvex",
+        "Brick & Batch"
+      ],
+      "departments": [
+        "D08"
+      ]
+    },
+    {
+      "name": "Kaminhof Handel GesmbH",
+      "country": "AT",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        5,
+        9
+      ],
+      "order_weekdays": [
+        2,
+        4
+      ],
+      "brands": [
+        "Kaminhof",
+        "Winterhof",
+        "Brick & Batch"
+      ],
+      "departments": [
+        "D12",
+        "D15"
+      ]
+    },
+    {
+      "name": "Bruxmor Products NV",
+      "country": "BE",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Bruxmor"
+      ],
+      "departments": [
+        "D01"
+      ]
+    },
+    {
+      "name": "Scheldeveld Industries BV",
+      "country": "BE",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        5,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Studframe"
+      ],
+      "departments": [
+        "D03"
+      ]
+    },
+    {
+      "name": "Ardenhout Industries BV",
+      "country": "BE",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        4,
+        8
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Zinkura",
+        "Floorana"
+      ],
+      "departments": [
+        "D04",
+        "D06"
+      ]
+    },
+    {
+      "name": "Leiekant Distribution NV",
+      "country": "BE",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        5,
+        9
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Carpetta",
+        "Sentrawear"
+      ],
+      "departments": [
+        "D06",
+        "D08"
+      ]
+    },
+    {
+      "name": "Switchwell Distribution NV",
+      "country": "BE",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Switchwell",
+        "Radiona"
+      ],
+      "departments": [
+        "D10",
+        "D12"
+      ]
+    },
+    {
+      "name": "Greensward Distribution NV",
+      "country": "BE",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        4,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Greensward"
+      ],
+      "departments": [
+        "D14"
+      ]
+    },
+    {
+      "name": "Vltavsky Stav Industries a.s.",
+      "country": "CZ",
+      "currency": "EUR",
+      "payment_terms_days": 14,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Struvia",
+        "Cedrix"
+      ],
+      "departments": [
+        "D01",
+        "D02",
+        "D14"
+      ]
+    },
+    {
+      "name": "Brnomat Group a.s.",
+      "country": "CZ",
+      "currency": "EUR",
+      "payment_terms_days": 14,
+      "lead_time_days": [
+        3,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Tilecrest",
+        "Stepwise Stairs"
+      ],
+      "departments": [
+        "D04",
+        "D05"
+      ]
+    },
+    {
+      "name": "Labeta Industries s.r.o.",
+      "country": "CZ",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        3,
+        7
+      ],
+      "order_weekdays": [
+        2,
+        4
+      ],
+      "brands": [
+        "Ampero",
+        "Basinco"
+      ],
+      "departments": [
+        "D10",
+        "D11"
+      ]
+    },
+    {
+      "name": "Fireholm Group s.r.o.",
+      "country": "CZ",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        4,
+        8
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Fireholm"
+      ],
+      "departments": [
+        "D12",
+        "D14"
+      ]
+    },
+    {
+      "name": "Mortaris Industries GmbH & Co. KG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 14,
+      "lead_time_days": [
+        3,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Mortaris",
+        "Kalkstad"
+      ],
+      "departments": [
+        "D01"
+      ]
+    },
+    {
+      "name": "Rheinfeld Handel AG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Lattenberg",
+        "Kelvara",
+        "Brick & Batch"
+      ],
+      "departments": [
+        "D02",
+        "D03",
+        "D12"
+      ]
+    },
+    {
+      "name": "Elbmark Handel AG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        3,
+        5
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Schieferhaus"
+      ],
+      "departments": [
+        "D04"
+      ]
+    },
+    {
+      "name": "Saalburg Industries GmbH",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        3,
+        5
+      ],
+      "order_weekdays": [
+        2,
+        4
+      ],
+      "brands": [
+        "Fenstrom"
+      ],
+      "departments": [
+        "D05"
+      ]
+    },
+    {
+      "name": "Klinkmann Industries AG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        3,
+        5
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Klinkmann",
+        "Groutex",
+        "Brick & Batch"
+      ],
+      "departments": [
+        "D01",
+        "D05",
+        "D06",
+        "D09"
+      ]
+    },
+    {
+      "name": "Tapetto Industries AG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 14,
+      "lead_time_days": [
+        3,
+        5
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Tapetto"
+      ],
+      "departments": [
+        "D07"
+      ]
+    },
+    {
+      "name": "Hartenstein Werke AG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Rollmeister"
+      ],
+      "departments": [
+        "D07"
+      ]
+    },
+    {
+      "name": "Ferrocraft Handel GmbH",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        5,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Ferrocraft",
+        "Hammerfeld"
+      ],
+      "departments": [
+        "D08"
+      ]
+    },
+    {
+      "name": "Schraubwerk Industries GmbH & Co. KG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        4,
+        8
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Schraubwerk",
+        "Ankora"
+      ],
+      "departments": [
+        "D09"
+      ]
+    },
+    {
+      "name": "Voltena Werke GmbH & Co. KG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        3,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Voltena",
+        "Kabelstad"
+      ],
+      "departments": [
+        "D10"
+      ]
+    },
+    {
+      "name": "Mainhof Handel AG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        5,
+        9
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Aqualine Pro"
+      ],
+      "departments": [
+        "D11"
+      ]
+    },
+    {
+      "name": "Badkraft Werke GmbH & Co. KG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        4,
+        8
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Badkraft"
+      ],
+      "departments": [
+        "D11"
+      ]
+    },
+    {
+      "name": "Thermagus Industries AG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        3,
+        5
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Thermagus",
+        "Kuchenholm"
+      ],
+      "departments": [
+        "D12",
+        "D13"
+      ]
+    },
+    {
+      "name": "Stovara Werke GmbH & Co. KG",
+      "country": "DE",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        4,
+        8
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Stovara",
+        "Gartenvoll"
+      ],
+      "departments": [
+        "D13",
+        "D14"
+      ]
+    },
+    {
+      "name": "Limfjord Products A/S",
+      "country": "DK",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Holtvald",
+        "Thermovik"
+      ],
+      "departments": [
+        "D02",
+        "D03"
+      ]
+    },
+    {
+      "name": "Ridgeholm Products ApS",
+      "country": "DK",
+      "currency": "EUR",
+      "payment_terms_days": 14,
+      "lead_time_days": [
+        3,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Ridgeholm",
+        "Lakkra"
+      ],
+      "departments": [
+        "D04",
+        "D07"
+      ]
+    },
+    {
+      "name": "Kraftlund Industri ApS",
+      "country": "DK",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Kraftlund",
+        "Kranvik"
+      ],
+      "departments": [
+        "D08",
+        "D11"
+      ]
+    },
+    {
+      "name": "Skovbrink Industri ApS",
+      "country": "DK",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Aerolund"
+      ],
+      "departments": [
+        "D12"
+      ]
+    },
+    {
+      "name": "Yulevik Group A/S",
+      "country": "DK",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        3,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Yulevik"
+      ],
+      "departments": [
+        "D15"
+      ]
+    },
+    {
+      "name": "Bondaro Industrias S.L.",
+      "country": "ES",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        5,
+        9
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Bondaro",
+        "Brick & Batch"
+      ],
+      "departments": [
+        "D01",
+        "D06"
+      ]
+    },
+    {
+      "name": "Velaro Distribución S.L.",
+      "country": "ES",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        3,
+        5
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Velaro"
+      ],
+      "departments": [
+        "D05"
+      ]
+    },
+    {
+      "name": "Tajomar Distribución S.L.",
+      "country": "ES",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        4,
+        8
+      ],
+      "order_weekdays": [
+        2,
+        4
+      ],
+      "brands": [
+        "Ceramondo",
+        "Azulvia"
+      ],
+      "departments": [
+        "D06"
+      ]
+    },
+    {
+      "name": "Riveto Distribución S.A.",
+      "country": "ES",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Riveto"
+      ],
+      "departments": [
+        "D09"
+      ]
+    },
+    {
+      "name": "Ebrolux Group S.L.",
+      "country": "ES",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        3,
+        5
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Sanivera"
+      ],
+      "departments": [
+        "D11"
+      ]
+    },
+    {
+      "name": "Grepello Industrias S.A.",
+      "country": "ES",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Grepello",
+        "Hortensio",
+        "Brick & Batch"
+      ],
+      "departments": [
+        "D09",
+        "D13",
+        "D14"
+      ]
+    },
+    {
+      "name": "Valmorin Industries SAS",
+      "country": "FR",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        3,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Ormeboard",
+        "Plastrum"
+      ],
+      "departments": [
+        "D02",
+        "D03",
+        "D07"
+      ]
+    },
+    {
+      "name": "Loiremat Fabrication S.A.",
+      "country": "FR",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Pluvialis"
+      ],
+      "departments": [
+        "D04"
+      ]
+    },
+    {
+      "name": "Bressane Distribution SAS",
+      "country": "FR",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        5,
+        10
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Muralis",
+        "Brick & Batch"
+      ],
+      "departments": [
+        "D07"
+      ]
+    },
+    {
+      "name": "Ovenbrook Fabrication S.A.",
+      "country": "FR",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        4,
+        8
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Ovenbrook"
+      ],
+      "departments": [
+        "D13"
+      ]
+    },
+    {
+      "name": "Noelle Maison Fabrication S.A.",
+      "country": "FR",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        3,
+        5
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Noelle Maison"
+      ],
+      "departments": [
+        "D15"
+      ]
+    },
+    {
+      "name": "Valtreno Manifattura S.r.l.",
+      "country": "IT",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        5,
+        9
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Petravo",
+        "Fibrolin"
+      ],
+      "departments": [
+        "D01",
+        "D03",
+        "D04"
+      ]
+    },
+    {
+      "name": "Montecalce Industrie S.p.A.",
+      "country": "IT",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        4,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Tegulo",
+        "Portivo"
+      ],
+      "departments": [
+        "D04",
+        "D05"
+      ]
+    },
+    {
+      "name": "Parketti Manifattura S.p.A.",
+      "country": "IT",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        5,
+        9
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Parketti"
+      ],
+      "departments": [
+        "D06"
+      ]
+    },
+    {
+      "name": "Borgofino Industrie S.r.l.",
+      "country": "IT",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        5,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Grespiano"
+      ],
+      "departments": [
+        "D06"
+      ]
+    },
+    {
+      "name": "Pigmento Industrie S.p.A.",
+      "country": "IT",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        4,
+        7
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Pigmento"
+      ],
+      "departments": [
+        "D07"
+      ]
+    },
+    {
+      "name": "Fixalto Manifattura S.p.A.",
+      "country": "IT",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Fixalto"
+      ],
+      "departments": [
+        "D09"
+      ]
+    },
+    {
+      "name": "Lampiano Group S.r.l.",
+      "country": "IT",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        3,
+        7
+      ],
+      "order_weekdays": [
+        2,
+        4
+      ],
+      "brands": [
+        "Lampiano",
+        "Rubinetto"
+      ],
+      "departments": [
+        "D10",
+        "D11"
+      ]
+    },
+    {
+      "name": "Ventaris Group S.p.A.",
+      "country": "IT",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        4,
+        7
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Ventaris"
+      ],
+      "departments": [
+        "D12"
+      ]
+    },
+    {
+      "name": "Cucinora Industrie S.r.l.",
+      "country": "IT",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        5,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Cucinora"
+      ],
+      "departments": [
+        "D13"
+      ]
+    },
+    {
+      "name": "Verdalia Industrie S.r.l.",
+      "country": "IT",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        5,
+        10
+      ],
+      "order_weekdays": [
+        2,
+        4
+      ],
+      "brands": [
+        "Verdalia"
+      ],
+      "departments": [
+        "D14"
+      ]
+    },
+    {
+      "name": "Van Ostrum Group B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Grindhaven",
+        "Isolanda"
+      ],
+      "departments": [
+        "D01",
+        "D03"
+      ]
+    },
+    {
+      "name": "De Kleiput Products B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        5,
+        9
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Dakvorm",
+        "Glasshaven"
+      ],
+      "departments": [
+        "D04",
+        "D05"
+      ]
+    },
+    {
+      "name": "Zuidmeer Industries B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Tegelhuis"
+      ],
+      "departments": [
+        "D06"
+      ]
+    },
+    {
+      "name": "Westerduin Industries B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Colorvane"
+      ],
+      "departments": [
+        "D07"
+      ]
+    },
+    {
+      "name": "Verfhaus Products B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        4,
+        7
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Verfhaus"
+      ],
+      "departments": [
+        "D07"
+      ]
+    },
+    {
+      "name": "Steiglux Groothandel B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Steiglux"
+      ],
+      "departments": [
+        "D08"
+      ]
+    },
+    {
+      "name": "Brackenfix Group B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Brackenfix",
+        "Brick & Batch"
+      ],
+      "departments": [
+        "D09"
+      ]
+    },
+    {
+      "name": "Kempenaar Groothandel B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Lumiveld",
+        "Brick & Batch"
+      ],
+      "departments": [
+        "D10"
+      ]
+    },
+    {
+      "name": "Douchio Industries B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        5,
+        10
+      ],
+      "order_weekdays": [
+        2,
+        4
+      ],
+      "brands": [
+        "Douchio"
+      ],
+      "departments": [
+        "D11"
+      ]
+    },
+    {
+      "name": "Keukenvorm Products B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 14,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Keukenvorm"
+      ],
+      "departments": [
+        "D13"
+      ]
+    },
+    {
+      "name": "Tuinvreugd Group B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        4,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Tuinvreugd",
+        "Seedwell"
+      ],
+      "departments": [
+        "D14"
+      ]
+    },
+    {
+      "name": "Kerstglans Industries B.V.",
+      "country": "NL",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Kerstglans"
+      ],
+      "departments": [
+        "D15"
+      ]
+    },
+    {
+      "name": "Granulo Industries Sp. z o.o.",
+      "country": "PL",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        4,
+        8
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Granulo",
+        "Pinewick"
+      ],
+      "departments": [
+        "D01",
+        "D02",
+        "D14"
+      ]
+    },
+    {
+      "name": "Wislomar Industries Sp. z o.o.",
+      "country": "PL",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        2,
+        4
+      ],
+      "brands": [
+        "Gipsana"
+      ],
+      "departments": [
+        "D03"
+      ]
+    },
+    {
+      "name": "Drainova Industries Sp. z o.o.",
+      "country": "PL",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        5,
+        9
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Drainova",
+        "Brick & Batch"
+      ],
+      "departments": [
+        "D04",
+        "D11"
+      ]
+    },
+    {
+      "name": "Kalinsko Industries Sp. z o.o.",
+      "country": "PL",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        4,
+        8
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Doorvik",
+        "Nailor"
+      ],
+      "departments": [
+        "D05",
+        "D09"
+      ]
+    },
+    {
+      "name": "Tubalis Group Sp. z o.o.",
+      "country": "PL",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        4,
+        7
+      ],
+      "order_weekdays": [
+        2,
+        5
+      ],
+      "brands": [
+        "Tubalis"
+      ],
+      "departments": [
+        "D11",
+        "D12"
+      ]
+    },
+    {
+      "name": "Warmetta Industries Sp. z o.o.",
+      "country": "PL",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        2,
+        4
+      ],
+      "brands": [
+        "Warmetta"
+      ],
+      "departments": [
+        "D12"
+      ]
+    },
+    {
+      "name": "Shelvio Produkcja Sp. z o.o.",
+      "country": "PL",
+      "currency": "EUR",
+      "payment_terms_days": 14,
+      "lead_time_days": [
+        3,
+        7
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Shelvio",
+        "Terrafina"
+      ],
+      "departments": [
+        "D13",
+        "D14"
+      ]
+    },
+    {
+      "name": "Sealvik Produkter AB",
+      "country": "SE",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Sealvik",
+        "Timbrell"
+      ],
+      "departments": [
+        "D01",
+        "D02",
+        "D03"
+      ]
+    },
+    {
+      "name": "Fjordplank Produkter AB",
+      "country": "SE",
+      "currency": "EUR",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        3,
+        6
+      ],
+      "order_weekdays": [
+        1,
+        3
+      ],
+      "brands": [
+        "Fjordplank",
+        "Hushpanel"
+      ],
+      "departments": [
+        "D02",
+        "D03",
+        "D06"
+      ]
+    },
+    {
+      "name": "Granvik Industrier AB",
+      "country": "SE",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        6,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Plankwell",
+        "Nordwerk"
+      ],
+      "departments": [
+        "D06",
+        "D08"
+      ]
+    },
+    {
+      "name": "Lockvard Industrier AB",
+      "country": "SE",
+      "currency": "EUR",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        5,
+        9
+      ],
+      "order_weekdays": [
+        1,
+        3,
+        5
+      ],
+      "brands": [
+        "Lockvard",
+        "Lysvik"
+      ],
+      "departments": [
+        "D05",
+        "D09",
+        "D10"
+      ]
+    },
+    {
+      "name": "Calorvik Group AB",
+      "country": "SE",
+      "currency": "EUR",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        5,
+        10
+      ],
+      "order_weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "brands": [
+        "Calorvik",
+        "Glansa"
+      ],
+      "departments": [
+        "D12",
+        "D13"
+      ]
+    },
+    {
+      "name": "Plyvora Hardware Co., Ltd.",
+      "country": "CN",
+      "currency": "USD",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        35,
+        50
+      ],
+      "order_weekdays": [
+        3
+      ],
+      "brands": [
+        "Plyvora",
+        "Membrax"
+      ],
+      "departments": [
+        "D02",
+        "D03",
+        "D04"
+      ]
+    },
+    {
+      "name": "Rooflynx Manufacturing Co., Ltd.",
+      "country": "CN",
+      "currency": "USD",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        35,
+        50
+      ],
+      "order_weekdays": [
+        3
+      ],
+      "brands": [
+        "Rooflynx",
+        "Blindora"
+      ],
+      "departments": [
+        "D04",
+        "D05"
+      ]
+    },
+    {
+      "name": "Tilora Trading Co., Ltd.",
+      "country": "CN",
+      "currency": "USD",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        40,
+        55
+      ],
+      "order_weekdays": [
+        3
+      ],
+      "brands": [
+        "Tilora",
+        "Brushwell"
+      ],
+      "departments": [
+        "D06",
+        "D07",
+        "D08"
+      ]
+    },
+    {
+      "name": "Ningshan Industrial Co., Ltd.",
+      "country": "CN",
+      "currency": "USD",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        35,
+        50
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Voltaris",
+        "Tianrex"
+      ],
+      "departments": [
+        "D08",
+        "D14"
+      ]
+    },
+    {
+      "name": "Zhenhai Bay Industrial Co., Ltd.",
+      "country": "CN",
+      "currency": "USD",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        38,
+        52
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Boltara",
+        "Hookwell"
+      ],
+      "departments": [
+        "D09",
+        "D13"
+      ]
+    },
+    {
+      "name": "Yuhang Ridge Trading Co., Ltd.",
+      "country": "CN",
+      "currency": "USD",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        40,
+        55
+      ],
+      "order_weekdays": [
+        3
+      ],
+      "brands": [
+        "Brightora",
+        "Glowmark"
+      ],
+      "departments": [
+        "D10",
+        "D15"
+      ]
+    },
+    {
+      "name": "Lanxi River Trading Co., Ltd.",
+      "country": "CN",
+      "currency": "USD",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        42,
+        60
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Flowmark",
+        "Breezewell"
+      ],
+      "departments": [
+        "D11",
+        "D12"
+      ]
+    },
+    {
+      "name": "Neatvault Hardware Co., Ltd.",
+      "country": "CN",
+      "currency": "USD",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        35,
+        50
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Neatvault",
+        "Patiora"
+      ],
+      "departments": [
+        "D13",
+        "D14"
+      ]
+    },
+    {
+      "name": "Haidong Industrial Co., Ltd.",
+      "country": "CN",
+      "currency": "USD",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        42,
+        60
+      ],
+      "order_weekdays": [
+        3
+      ],
+      "brands": [
+        "Shedmore",
+        "Frostberry"
+      ],
+      "departments": [
+        "D14",
+        "D15"
+      ]
+    },
+    {
+      "name": "Twinkla Trading Co., Ltd.",
+      "country": "CN",
+      "currency": "USD",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        45,
+        60
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Twinkla",
+        "Splashwell"
+      ],
+      "departments": [
+        "D10",
+        "D15"
+      ]
+    },
+    {
+      "name": "Great Plains Products LLC",
+      "country": "US",
+      "currency": "USD",
+      "payment_terms_days": 45,
+      "lead_time_days": [
+        21,
+        28
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Brannick Timber",
+        "Stormvale"
+      ],
+      "departments": [
+        "D02",
+        "D04"
+      ]
+    },
+    {
+      "name": "Brightsill Products LLC",
+      "country": "US",
+      "currency": "USD",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        21,
+        28
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Brightsill",
+        "Hue & Hearth"
+      ],
+      "departments": [
+        "D05",
+        "D07"
+      ]
+    },
+    {
+      "name": "Workforge Products Corp.",
+      "country": "US",
+      "currency": "USD",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        24,
+        30
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Workforge",
+        "Ironvale Tools"
+      ],
+      "departments": [
+        "D08"
+      ]
+    },
+    {
+      "name": "Clampton Manufacturing LLC",
+      "country": "US",
+      "currency": "USD",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        20,
+        26
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Clampton",
+        "Wattson & Reed"
+      ],
+      "departments": [
+        "D08",
+        "D09",
+        "D10"
+      ]
+    },
+    {
+      "name": "Rivulet Brass Manufacturing LLC",
+      "country": "US",
+      "currency": "USD",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        20,
+        26
+      ],
+      "order_weekdays": [
+        2
+      ],
+      "brands": [
+        "Rivulet Brass",
+        "Frostline Air"
+      ],
+      "departments": [
+        "D11",
+        "D12"
+      ]
+    },
+    {
+      "name": "Cedar Point Products Corp.",
+      "country": "US",
+      "currency": "USD",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        20,
+        26
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Pantrywise"
+      ],
+      "departments": [
+        "D13"
+      ]
+    },
+    {
+      "name": "Harbor Ridge Products LLC",
+      "country": "US",
+      "currency": "USD",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        24,
+        30
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Mowbrook"
+      ],
+      "departments": [
+        "D14"
+      ]
+    },
+    {
+      "name": "Embervale Industries LLC",
+      "country": "US",
+      "currency": "USD",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        20,
+        26
+      ],
+      "order_weekdays": [
+        1
+      ],
+      "brands": [
+        "Embervale"
+      ],
+      "departments": [
+        "D14"
+      ]
+    },
+    {
+      "name": "Charbrook Industries Inc.",
+      "country": "US",
+      "currency": "USD",
+      "payment_terms_days": 60,
+      "lead_time_days": [
+        22,
+        30
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Charbrook"
+      ],
+      "departments": [
+        "D14",
+        "D15"
+      ]
+    },
+    {
+      "name": "Snowbright Industries Corp.",
+      "country": "US",
+      "currency": "USD",
+      "payment_terms_days": 30,
+      "lead_time_days": [
+        22,
+        30
+      ],
+      "order_weekdays": [
+        1,
+        4
+      ],
+      "brands": [
+        "Snowbright"
+      ],
+      "departments": [
+        "D15"
+      ]
+    }
+  ]
+}

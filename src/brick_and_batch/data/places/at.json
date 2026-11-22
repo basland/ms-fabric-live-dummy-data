@@ -1,0 +1,586 @@
+{
+  "country": "AT",
+  "language": "de",
+  "postal_code_format": "NNNN",
+  "cities": [
+    {
+      "name": "Wien",
+      "region": "Wien",
+      "population_k": 2000,
+      "postal_range": [
+        1010,
+        1230
+      ]
+    },
+    {
+      "name": "Graz",
+      "region": "Steiermark",
+      "population_k": 300,
+      "postal_range": [
+        8010,
+        8055
+      ]
+    },
+    {
+      "name": "Linz",
+      "region": "Oberösterreich",
+      "population_k": 210,
+      "postal_range": [
+        4020,
+        4040
+      ]
+    },
+    {
+      "name": "Salzburg",
+      "region": "Salzburg",
+      "population_k": 157,
+      "postal_range": [
+        5020,
+        5026
+      ]
+    },
+    {
+      "name": "Innsbruck",
+      "region": "Tirol",
+      "population_k": 132,
+      "postal_range": [
+        6020,
+        6080
+      ]
+    },
+    {
+      "name": "Klagenfurt am Wörthersee",
+      "region": "Kärnten",
+      "population_k": 103,
+      "postal_range": [
+        9020,
+        9073
+      ]
+    },
+    {
+      "name": "Villach",
+      "region": "Kärnten",
+      "population_k": 64,
+      "postal_range": [
+        9500,
+        9524
+      ]
+    },
+    {
+      "name": "Wels",
+      "region": "Oberösterreich",
+      "population_k": 64,
+      "postal_range": [
+        4600,
+        4600
+      ]
+    },
+    {
+      "name": "St. Pölten",
+      "region": "Niederösterreich",
+      "population_k": 57,
+      "postal_range": [
+        3100,
+        3151
+      ]
+    },
+    {
+      "name": "Dornbirn",
+      "region": "Vorarlberg",
+      "population_k": 51,
+      "postal_range": [
+        6850,
+        6850
+      ]
+    },
+    {
+      "name": "Wiener Neustadt",
+      "region": "Niederösterreich",
+      "population_k": 48,
+      "postal_range": [
+        2700,
+        2700
+      ]
+    },
+    {
+      "name": "Steyr",
+      "region": "Oberösterreich",
+      "population_k": 38,
+      "postal_range": [
+        4400,
+        4407
+      ]
+    },
+    {
+      "name": "Feldkirch",
+      "region": "Vorarlberg",
+      "population_k": 35,
+      "postal_range": [
+        6800,
+        6807
+      ]
+    },
+    {
+      "name": "Bregenz",
+      "region": "Vorarlberg",
+      "population_k": 30,
+      "postal_range": [
+        6900,
+        6900
+      ]
+    },
+    {
+      "name": "Leonding",
+      "region": "Oberösterreich",
+      "population_k": 29,
+      "postal_range": [
+        4060,
+        4060
+      ]
+    },
+    {
+      "name": "Klosterneuburg",
+      "region": "Niederösterreich",
+      "population_k": 28,
+      "postal_range": [
+        3400,
+        3400
+      ]
+    },
+    {
+      "name": "Baden",
+      "region": "Niederösterreich",
+      "population_k": 26,
+      "postal_range": [
+        2500,
+        2500
+      ]
+    },
+    {
+      "name": "Leoben",
+      "region": "Steiermark",
+      "population_k": 25,
+      "postal_range": [
+        8700,
+        8700
+      ]
+    },
+    {
+      "name": "Wolfsberg",
+      "region": "Kärnten",
+      "population_k": 25,
+      "postal_range": [
+        9400,
+        9400
+      ]
+    },
+    {
+      "name": "Krems an der Donau",
+      "region": "Niederösterreich",
+      "population_k": 25,
+      "postal_range": [
+        3500,
+        3500
+      ]
+    },
+    {
+      "name": "Traun",
+      "region": "Oberösterreich",
+      "population_k": 25,
+      "postal_range": [
+        4050,
+        4050
+      ]
+    },
+    {
+      "name": "Amstetten",
+      "region": "Niederösterreich",
+      "population_k": 24,
+      "postal_range": [
+        3300,
+        3300
+      ]
+    },
+    {
+      "name": "Lustenau",
+      "region": "Vorarlberg",
+      "population_k": 24,
+      "postal_range": [
+        6890,
+        6890
+      ]
+    },
+    {
+      "name": "Kapfenberg",
+      "region": "Steiermark",
+      "population_k": 23,
+      "postal_range": [
+        8605,
+        8605
+      ]
+    },
+    {
+      "name": "Mödling",
+      "region": "Niederösterreich",
+      "population_k": 21,
+      "postal_range": [
+        2340,
+        2340
+      ]
+    },
+    {
+      "name": "Hallein",
+      "region": "Salzburg",
+      "population_k": 21,
+      "postal_range": [
+        5400,
+        5400
+      ]
+    },
+    {
+      "name": "Kufstein",
+      "region": "Tirol",
+      "population_k": 20,
+      "postal_range": [
+        6330,
+        6330
+      ]
+    },
+    {
+      "name": "Schwechat",
+      "region": "Niederösterreich",
+      "population_k": 20,
+      "postal_range": [
+        2320,
+        2320
+      ]
+    },
+    {
+      "name": "Braunau am Inn",
+      "region": "Oberösterreich",
+      "population_k": 17,
+      "postal_range": [
+        5280,
+        5280
+      ]
+    },
+    {
+      "name": "Stockerau",
+      "region": "Niederösterreich",
+      "population_k": 17,
+      "postal_range": [
+        2000,
+        2000
+      ]
+    },
+    {
+      "name": "Saalfelden am Steinernen Meer",
+      "region": "Salzburg",
+      "population_k": 17,
+      "postal_range": [
+        5760,
+        5760
+      ]
+    },
+    {
+      "name": "Hohenems",
+      "region": "Vorarlberg",
+      "population_k": 17,
+      "postal_range": [
+        6845,
+        6845
+      ]
+    },
+    {
+      "name": "Tulln an der Donau",
+      "region": "Niederösterreich",
+      "population_k": 16,
+      "postal_range": [
+        3430,
+        3430
+      ]
+    },
+    {
+      "name": "Telfs",
+      "region": "Tirol",
+      "population_k": 16,
+      "postal_range": [
+        6410,
+        6410
+      ]
+    },
+    {
+      "name": "Spittal an der Drau",
+      "region": "Kärnten",
+      "population_k": 15,
+      "postal_range": [
+        9800,
+        9800
+      ]
+    },
+    {
+      "name": "Eisenstadt",
+      "region": "Burgenland",
+      "population_k": 15,
+      "postal_range": [
+        7000,
+        7000
+      ]
+    },
+    {
+      "name": "Feldkirchen in Kärnten",
+      "region": "Kärnten",
+      "population_k": 14,
+      "postal_range": [
+        9560,
+        9560
+      ]
+    },
+    {
+      "name": "Bludenz",
+      "region": "Vorarlberg",
+      "population_k": 14,
+      "postal_range": [
+        6700,
+        6700
+      ]
+    },
+    {
+      "name": "Bad Ischl",
+      "region": "Oberösterreich",
+      "population_k": 14,
+      "postal_range": [
+        4820,
+        4820
+      ]
+    },
+    {
+      "name": "Schwaz",
+      "region": "Tirol",
+      "population_k": 14,
+      "postal_range": [
+        6130,
+        6130
+      ]
+    },
+    {
+      "name": "Wörgl",
+      "region": "Tirol",
+      "population_k": 14,
+      "postal_range": [
+        6300,
+        6300
+      ]
+    },
+    {
+      "name": "Gmunden",
+      "region": "Oberösterreich",
+      "population_k": 13,
+      "postal_range": [
+        4810,
+        4810
+      ]
+    },
+    {
+      "name": "Lienz",
+      "region": "Tirol",
+      "population_k": 12,
+      "postal_range": [
+        9900,
+        9900
+      ]
+    },
+    {
+      "name": "Neusiedl am See",
+      "region": "Burgenland",
+      "population_k": 9,
+      "postal_range": [
+        7100,
+        7100
+      ]
+    },
+    {
+      "name": "Oberwart",
+      "region": "Burgenland",
+      "population_k": 8,
+      "postal_range": [
+        7400,
+        7400
+      ]
+    }
+  ],
+  "street_names": [
+    "Hauptstraße",
+    "Kirchengasse",
+    "Schulgasse",
+    "Bahnhofstraße",
+    "Dorfstraße",
+    "Feldgasse",
+    "Gartengasse",
+    "Lindengasse",
+    "Wiener Straße",
+    "Grazer Straße",
+    "Linzer Straße",
+    "Salzburger Straße",
+    "Hauptplatz",
+    "Kirchenplatz",
+    "Mühlgasse",
+    "Mühlweg",
+    "Wiesengasse",
+    "Waldgasse",
+    "Bergstraße",
+    "Sonnenweg",
+    "Birkenweg",
+    "Ahornweg",
+    "Rosengasse",
+    "Blumengasse",
+    "Brunnengasse",
+    "Schillerstraße",
+    "Mozartstraße",
+    "Mozartgasse",
+    "Haydngasse",
+    "Schubertstraße",
+    "Johann-Strauß-Gasse",
+    "Anton-Bruckner-Straße",
+    "Erzherzog-Johann-Straße",
+    "Kaiser-Franz-Josef-Straße",
+    "Raiffeisenstraße",
+    "Florianigasse",
+    "Kapellenweg",
+    "Angergasse",
+    "Am Anger",
+    "Lerchengasse",
+    "Amselweg",
+    "Föhrenweg",
+    "Fichtenweg",
+    "Tannenweg",
+    "Lärchenweg",
+    "Kastanienallee",
+    "Bachgasse",
+    "Bachweg",
+    "Badgasse",
+    "Marktplatz",
+    "Marktstraße",
+    "Schlossgasse",
+    "Schlossstraße",
+    "Burggasse",
+    "Rathausplatz",
+    "Rathausgasse",
+    "Stadtplatz",
+    "Kirchweg",
+    "Friedhofstraße",
+    "Sportplatzstraße",
+    "Weinberggasse",
+    "Kellergasse",
+    "Hofgasse",
+    "Neugasse",
+    "Siedlungsstraße",
+    "Almweg",
+    "Feldweg",
+    "Wiesenweg",
+    "Römerstraße",
+    "Spitalgasse",
+    "Postgasse",
+    "Pfarrgasse",
+    "Schmiedgasse",
+    "Färbergasse",
+    "Herrengasse",
+    "Josefstraße",
+    "Leopoldstraße",
+    "Stiftsgasse",
+    "Klostergasse",
+    "Panoramaweg",
+    "Waldweg",
+    "Hochstraße",
+    "Untere Hauptstraße",
+    "Obere Hauptstraße",
+    "Tiroler Straße",
+    "Kärntner Straße",
+    "Bundesstraße",
+    "Landstraße",
+    "Ringstraße",
+    "Sonnenhang"
+  ],
+  "industrial_street_names": [
+    "Industriestraße",
+    "Gewerbestraße",
+    "Gewerbepark",
+    "Industriezeile",
+    "Gewerbegebiet",
+    "Betriebsstraße",
+    "Industriepark",
+    "Gewerbezone",
+    "Handwerkerstraße",
+    "Wirtschaftspark",
+    "Lagerhausstraße",
+    "Gewerbeweg",
+    "Werkstraße",
+    "Fabrikstraße",
+    "Betriebsgebiet"
+  ],
+  "business": {
+    "legal_forms": [
+      {
+        "form": "GmbH",
+        "weight": 0.6
+      },
+      {
+        "form": "e.U.",
+        "weight": 0.18
+      },
+      {
+        "form": "KG",
+        "weight": 0.1
+      },
+      {
+        "form": "OG",
+        "weight": 0.07
+      },
+      {
+        "form": "GmbH & Co KG",
+        "weight": 0.05
+      }
+    ],
+    "trade_words": [
+      "Bau",
+      "Baumeister",
+      "Bauunternehmung",
+      "Installateur",
+      "Haustechnik",
+      "Malerei",
+      "Maler & Anstreicher",
+      "Dachdeckerei",
+      "Spenglerei",
+      "Elektrotechnik",
+      "Elektroinstallationen",
+      "Gartengestaltung",
+      "Fliesenleger",
+      "Zimmerei",
+      "Tischlerei",
+      "Hausverwaltung",
+      "Immobilien",
+      "Trockenbau",
+      "Bodenleger",
+      "Heizungstechnik",
+      "Sanitär & Heizung",
+      "Holzbau",
+      "Fensterbau",
+      "Erdbau",
+      "Pflasterungen",
+      "Fassadenbau",
+      "Innenausbau",
+      "Gebäudetechnik",
+      "Hafnerei",
+      "Schlosserei"
+    ],
+    "name_templates": [
+      "{trade} {last_name} {legal_form}",
+      "{last_name} {trade} {legal_form}",
+      "{last_name} & {last_name2} {legal_form}",
+      "{trade} {last_name} & {last_name2} {legal_form}",
+      "{trade} {city} {legal_form}",
+      "{last_name} {trade}",
+      "Baumeister {last_name} {legal_form}"
+    ]
+  }
+}

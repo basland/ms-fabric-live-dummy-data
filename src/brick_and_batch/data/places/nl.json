@@ -1,0 +1,582 @@
+{
+  "country": "NL",
+  "language": "nl",
+  "postal_code_format": "NNNN AA",
+  "cities": [
+    {
+      "name": "Amsterdam",
+      "region": "Noord-Holland",
+      "population_k": 920,
+      "postal_range": [
+        1011,
+        1109
+      ]
+    },
+    {
+      "name": "Rotterdam",
+      "region": "Zuid-Holland",
+      "population_k": 670,
+      "postal_range": [
+        3011,
+        3089
+      ]
+    },
+    {
+      "name": "Den Haag",
+      "region": "Zuid-Holland",
+      "population_k": 560,
+      "postal_range": [
+        2491,
+        2599
+      ]
+    },
+    {
+      "name": "Utrecht",
+      "region": "Utrecht",
+      "population_k": 370,
+      "postal_range": [
+        3511,
+        3585
+      ]
+    },
+    {
+      "name": "Eindhoven",
+      "region": "Noord-Brabant",
+      "population_k": 245,
+      "postal_range": [
+        5611,
+        5658
+      ]
+    },
+    {
+      "name": "Groningen",
+      "region": "Groningen",
+      "population_k": 240,
+      "postal_range": [
+        9711,
+        9747
+      ]
+    },
+    {
+      "name": "Tilburg",
+      "region": "Noord-Brabant",
+      "population_k": 225,
+      "postal_range": [
+        5011,
+        5049
+      ]
+    },
+    {
+      "name": "Almere",
+      "region": "Flevoland",
+      "population_k": 220,
+      "postal_range": [
+        1311,
+        1365
+      ]
+    },
+    {
+      "name": "Breda",
+      "region": "Noord-Brabant",
+      "population_k": 185,
+      "postal_range": [
+        4811,
+        4839
+      ]
+    },
+    {
+      "name": "Nijmegen",
+      "region": "Gelderland",
+      "population_k": 180,
+      "postal_range": [
+        6511,
+        6546
+      ]
+    },
+    {
+      "name": "Apeldoorn",
+      "region": "Gelderland",
+      "population_k": 167,
+      "postal_range": [
+        7311,
+        7339
+      ]
+    },
+    {
+      "name": "Arnhem",
+      "region": "Gelderland",
+      "population_k": 166,
+      "postal_range": [
+        6811,
+        6846
+      ]
+    },
+    {
+      "name": "Haarlem",
+      "region": "Noord-Holland",
+      "population_k": 165,
+      "postal_range": [
+        2011,
+        2037
+      ]
+    },
+    {
+      "name": "Enschede",
+      "region": "Overijssel",
+      "population_k": 160,
+      "postal_range": [
+        7511,
+        7548
+      ]
+    },
+    {
+      "name": "Amersfoort",
+      "region": "Utrecht",
+      "population_k": 160,
+      "postal_range": [
+        3811,
+        3829
+      ]
+    },
+    {
+      "name": "'s-Hertogenbosch",
+      "region": "Noord-Brabant",
+      "population_k": 158,
+      "postal_range": [
+        5211,
+        5249
+      ]
+    },
+    {
+      "name": "Zwolle",
+      "region": "Overijssel",
+      "population_k": 132,
+      "postal_range": [
+        8011,
+        8046
+      ]
+    },
+    {
+      "name": "Leiden",
+      "region": "Zuid-Holland",
+      "population_k": 127,
+      "postal_range": [
+        2311,
+        2334
+      ]
+    },
+    {
+      "name": "Zoetermeer",
+      "region": "Zuid-Holland",
+      "population_k": 126,
+      "postal_range": [
+        2711,
+        2729
+      ]
+    },
+    {
+      "name": "Leeuwarden",
+      "region": "Friesland",
+      "population_k": 125,
+      "postal_range": [
+        8911,
+        8939
+      ]
+    },
+    {
+      "name": "Maastricht",
+      "region": "Limburg",
+      "population_k": 121,
+      "postal_range": [
+        6211,
+        6229
+      ]
+    },
+    {
+      "name": "Dordrecht",
+      "region": "Zuid-Holland",
+      "population_k": 120,
+      "postal_range": [
+        3311,
+        3329
+      ]
+    },
+    {
+      "name": "Ede",
+      "region": "Gelderland",
+      "population_k": 120,
+      "postal_range": [
+        6711,
+        6718
+      ]
+    },
+    {
+      "name": "Alkmaar",
+      "region": "Noord-Holland",
+      "population_k": 110,
+      "postal_range": [
+        1811,
+        1827
+      ]
+    },
+    {
+      "name": "Emmen",
+      "region": "Drenthe",
+      "population_k": 107,
+      "postal_range": [
+        7811,
+        7828
+      ]
+    },
+    {
+      "name": "Delft",
+      "region": "Zuid-Holland",
+      "population_k": 105,
+      "postal_range": [
+        2611,
+        2629
+      ]
+    },
+    {
+      "name": "Venlo",
+      "region": "Limburg",
+      "population_k": 102,
+      "postal_range": [
+        5911,
+        5928
+      ]
+    },
+    {
+      "name": "Deventer",
+      "region": "Overijssel",
+      "population_k": 102,
+      "postal_range": [
+        7411,
+        7429
+      ]
+    },
+    {
+      "name": "Helmond",
+      "region": "Noord-Brabant",
+      "population_k": 93,
+      "postal_range": [
+        5701,
+        5709
+      ]
+    },
+    {
+      "name": "Oss",
+      "region": "Noord-Brabant",
+      "population_k": 93,
+      "postal_range": [
+        5341,
+        5351
+      ]
+    },
+    {
+      "name": "Purmerend",
+      "region": "Noord-Holland",
+      "population_k": 93,
+      "postal_range": [
+        1441,
+        1448
+      ]
+    },
+    {
+      "name": "Sittard",
+      "region": "Limburg",
+      "population_k": 92,
+      "postal_range": [
+        6131,
+        6137
+      ]
+    },
+    {
+      "name": "Hilversum",
+      "region": "Noord-Holland",
+      "population_k": 92,
+      "postal_range": [
+        1211,
+        1223
+      ]
+    },
+    {
+      "name": "Amstelveen",
+      "region": "Noord-Holland",
+      "population_k": 92,
+      "postal_range": [
+        1181,
+        1189
+      ]
+    },
+    {
+      "name": "Heerlen",
+      "region": "Limburg",
+      "population_k": 87,
+      "postal_range": [
+        6411,
+        6422
+      ]
+    },
+    {
+      "name": "Hengelo",
+      "region": "Overijssel",
+      "population_k": 81,
+      "postal_range": [
+        7551,
+        7559
+      ]
+    },
+    {
+      "name": "Lelystad",
+      "region": "Flevoland",
+      "population_k": 80,
+      "postal_range": [
+        8211,
+        8245
+      ]
+    },
+    {
+      "name": "Hoofddorp",
+      "region": "Noord-Holland",
+      "population_k": 80,
+      "postal_range": [
+        2131,
+        2136
+      ]
+    },
+    {
+      "name": "Roosendaal",
+      "region": "Noord-Brabant",
+      "population_k": 78,
+      "postal_range": [
+        4701,
+        4709
+      ]
+    },
+    {
+      "name": "Gouda",
+      "region": "Zuid-Holland",
+      "population_k": 74,
+      "postal_range": [
+        2801,
+        2809
+      ]
+    },
+    {
+      "name": "Hoorn",
+      "region": "Noord-Holland",
+      "population_k": 74,
+      "postal_range": [
+        1621,
+        1628
+      ]
+    },
+    {
+      "name": "Assen",
+      "region": "Drenthe",
+      "population_k": 69,
+      "postal_range": [
+        9401,
+        9409
+      ]
+    },
+    {
+      "name": "Bergen op Zoom",
+      "region": "Noord-Brabant",
+      "population_k": 68,
+      "postal_range": [
+        4611,
+        4625
+      ]
+    },
+    {
+      "name": "Terneuzen",
+      "region": "Zeeland",
+      "population_k": 55,
+      "postal_range": [
+        4531,
+        4539
+      ]
+    },
+    {
+      "name": "Middelburg",
+      "region": "Zeeland",
+      "population_k": 49,
+      "postal_range": [
+        4331,
+        4339
+      ]
+    }
+  ],
+  "street_names": [
+    "Kerkstraat",
+    "Dorpsstraat",
+    "Schoolstraat",
+    "Molenstraat",
+    "Molenweg",
+    "Stationsweg",
+    "Stationsstraat",
+    "Hoofdstraat",
+    "Nieuwstraat",
+    "Julianastraat",
+    "Wilhelminastraat",
+    "Beatrixstraat",
+    "Emmastraat",
+    "Oranjestraat",
+    "Prins Bernhardstraat",
+    "Kastanjelaan",
+    "Eikenlaan",
+    "Beukenlaan",
+    "Lindenlaan",
+    "Berkenlaan",
+    "Populierenlaan",
+    "Iepenlaan",
+    "Wilgenlaan",
+    "Esdoornlaan",
+    "Platanenlaan",
+    "Parallelweg",
+    "Sportlaan",
+    "Parkweg",
+    "Parklaan",
+    "Dorpsplein",
+    "Markt",
+    "Marktstraat",
+    "Brinkstraat",
+    "Nieuweweg",
+    "Zandweg",
+    "Veldweg",
+    "Kanaalweg",
+    "Dijkweg",
+    "Havenstraat",
+    "Raadhuisstraat",
+    "Torenstraat",
+    "Achterstraat",
+    "Voorstraat",
+    "Hoogstraat",
+    "Langestraat",
+    "Korte Kerkstraat",
+    "Lange Nieuwstraat",
+    "Rozenstraat",
+    "Tulpstraat",
+    "Lelieweg",
+    "Narcissenstraat",
+    "Irisstraat",
+    "Margrietstraat",
+    "Irenestraat",
+    "Christinastraat",
+    "Van Goghstraat",
+    "Rembrandtlaan",
+    "Vondelstraat",
+    "Bilderdijkstraat",
+    "Mozartlaan",
+    "Beethovenstraat",
+    "Merelstraat",
+    "Lijsterstraat",
+    "Vinkenlaan",
+    "Meeuwenlaan",
+    "Zwanenweg",
+    "Spoorstraat",
+    "Brugstraat",
+    "Weverstraat",
+    "Smidstraat",
+    "Bakkerstraat",
+    "Zuiderweg",
+    "Noorderweg",
+    "Oosterweg",
+    "Westerweg",
+    "Groenstraat",
+    "Hofstraat",
+    "Bosweg",
+    "Boslaan",
+    "Heideweg",
+    "Weidestraat",
+    "Akkerstraat",
+    "Kloosterstraat",
+    "Kapelstraat",
+    "De Ruyterstraat",
+    "Piet Heinstraat",
+    "Nassaulaan",
+    "Oranjelaan",
+    "Prinses Margrietlaan",
+    "Burgemeester Smitstraat"
+  ],
+  "industrial_street_names": [
+    "Industrieweg",
+    "Bedrijvenweg",
+    "Industriestraat",
+    "Ambachtsweg",
+    "Nijverheidsweg",
+    "Handelsweg",
+    "Edisonstraat",
+    "Fokkerstraat",
+    "Energieweg",
+    "Transportweg",
+    "Havenweg",
+    "Celsiusstraat",
+    "Marconistraat",
+    "Ondernemingsweg",
+    "Fabrieksweg"
+  ],
+  "business": {
+    "legal_forms": [
+      {
+        "form": "B.V.",
+        "weight": 0.75
+      },
+      {
+        "form": "V.O.F.",
+        "weight": 0.2
+      },
+      {
+        "form": "C.V.",
+        "weight": 0.03
+      },
+      {
+        "form": "N.V.",
+        "weight": 0.02
+      }
+    ],
+    "trade_words": [
+      "Bouw",
+      "Bouwbedrijf",
+      "Aannemersbedrijf",
+      "Installatietechniek",
+      "Schildersbedrijf",
+      "Dakdekkersbedrijf",
+      "Elektrotechniek",
+      "Hoveniers",
+      "Loodgietersbedrijf",
+      "Tegelwerken",
+      "Timmerbedrijf",
+      "Klussenbedrijf",
+      "Vastgoedbeheer",
+      "Interieurbouw",
+      "Stukadoorsbedrijf",
+      "Metselwerken",
+      "Grondwerken",
+      "Bestratingen",
+      "Installatiebedrijf",
+      "Renovatie",
+      "Onderhoud",
+      "Kozijnen",
+      "Keukens",
+      "Badkamers",
+      "Vloeren",
+      "Isolatietechniek",
+      "Zonnepanelen",
+      "Bouw & Onderhoud",
+      "Woningonderhoud",
+      "Projectontwikkeling"
+    ],
+    "name_templates": [
+      "{last_name} {trade} {legal_form}",
+      "{trade} {last_name} {legal_form}",
+      "{last_name} & {last_name2} {legal_form}",
+      "{trade} {city} {legal_form}",
+      "{last_name} {trade}",
+      "Gebr. {last_name} {legal_form}",
+      "{last_name} & Zn. {trade} {legal_form}"
+    ]
+  }
+}

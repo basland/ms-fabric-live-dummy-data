@@ -1,0 +1,1260 @@
+{
+  "own_label": {
+    "name": "Brick & Batch",
+    "tier": "value",
+    "departments": [
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D05",
+      "D06",
+      "D07",
+      "D08",
+      "D09",
+      "D10",
+      "D11",
+      "D12",
+      "D13",
+      "D14",
+      "D15"
+    ]
+  },
+  "brands": [
+    {
+      "name": "Mortaris",
+      "tier": "mid",
+      "departments": [
+        "D01"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Grindhaven",
+      "tier": "budget",
+      "departments": [
+        "D01",
+        "D03"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Kalkstad",
+      "tier": "mid",
+      "departments": [
+        "D01"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Petravo",
+      "tier": "premium",
+      "departments": [
+        "D01",
+        "D04"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Bruxmor",
+      "tier": "mid",
+      "departments": [
+        "D01"
+      ],
+      "origin": "BE"
+    },
+    {
+      "name": "Granulo",
+      "tier": "budget",
+      "departments": [
+        "D01",
+        "D14"
+      ],
+      "origin": "PL"
+    },
+    {
+      "name": "Fortecem",
+      "tier": "premium",
+      "departments": [
+        "D01"
+      ],
+      "origin": "AT"
+    },
+    {
+      "name": "Sealvik",
+      "tier": "mid",
+      "departments": [
+        "D01",
+        "D03"
+      ],
+      "origin": "SE"
+    },
+    {
+      "name": "Bondaro",
+      "tier": "mid",
+      "departments": [
+        "D01",
+        "D06"
+      ],
+      "origin": "ES"
+    },
+    {
+      "name": "Struvia",
+      "tier": "budget",
+      "departments": [
+        "D01"
+      ],
+      "origin": "CZ"
+    },
+    {
+      "name": "Timbrell",
+      "tier": "mid",
+      "departments": [
+        "D02"
+      ],
+      "origin": "SE"
+    },
+    {
+      "name": "Holtvald",
+      "tier": "premium",
+      "departments": [
+        "D02"
+      ],
+      "origin": "DK"
+    },
+    {
+      "name": "Pinewick",
+      "tier": "budget",
+      "departments": [
+        "D02",
+        "D14"
+      ],
+      "origin": "PL"
+    },
+    {
+      "name": "Lattenberg",
+      "tier": "mid",
+      "departments": [
+        "D02"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Ormeboard",
+      "tier": "mid",
+      "departments": [
+        "D02"
+      ],
+      "origin": "FR"
+    },
+    {
+      "name": "Vernholt",
+      "tier": "premium",
+      "departments": [
+        "D02",
+        "D05"
+      ],
+      "origin": "AT"
+    },
+    {
+      "name": "Fjordplank",
+      "tier": "mid",
+      "departments": [
+        "D02",
+        "D06"
+      ],
+      "origin": "SE"
+    },
+    {
+      "name": "Plyvora",
+      "tier": "budget",
+      "departments": [
+        "D02"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Cedrix",
+      "tier": "mid",
+      "departments": [
+        "D02",
+        "D14"
+      ],
+      "origin": "CZ"
+    },
+    {
+      "name": "Brannick Timber",
+      "tier": "mid",
+      "departments": [
+        "D02"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Thermovik",
+      "tier": "premium",
+      "departments": [
+        "D03"
+      ],
+      "origin": "DK"
+    },
+    {
+      "name": "Isolanda",
+      "tier": "mid",
+      "departments": [
+        "D03"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Kelvara",
+      "tier": "mid",
+      "departments": [
+        "D03",
+        "D12"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Gipsana",
+      "tier": "budget",
+      "departments": [
+        "D03"
+      ],
+      "origin": "PL"
+    },
+    {
+      "name": "Plastrum",
+      "tier": "mid",
+      "departments": [
+        "D03",
+        "D07"
+      ],
+      "origin": "FR"
+    },
+    {
+      "name": "Lambdatek",
+      "tier": "premium",
+      "departments": [
+        "D03"
+      ],
+      "origin": "AT"
+    },
+    {
+      "name": "Studframe",
+      "tier": "mid",
+      "departments": [
+        "D03"
+      ],
+      "origin": "BE"
+    },
+    {
+      "name": "Fibrolin",
+      "tier": "mid",
+      "departments": [
+        "D03"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Hushpanel",
+      "tier": "premium",
+      "departments": [
+        "D03"
+      ],
+      "origin": "SE"
+    },
+    {
+      "name": "Membrax",
+      "tier": "budget",
+      "departments": [
+        "D03",
+        "D04"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Tegulo",
+      "tier": "mid",
+      "departments": [
+        "D04"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Ridgeholm",
+      "tier": "premium",
+      "departments": [
+        "D04"
+      ],
+      "origin": "DK"
+    },
+    {
+      "name": "Dakvorm",
+      "tier": "mid",
+      "departments": [
+        "D04"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Pluvialis",
+      "tier": "mid",
+      "departments": [
+        "D04"
+      ],
+      "origin": "FR"
+    },
+    {
+      "name": "Schieferhaus",
+      "tier": "premium",
+      "departments": [
+        "D04"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Drainova",
+      "tier": "budget",
+      "departments": [
+        "D04",
+        "D11"
+      ],
+      "origin": "PL"
+    },
+    {
+      "name": "Zinkura",
+      "tier": "mid",
+      "departments": [
+        "D04"
+      ],
+      "origin": "BE"
+    },
+    {
+      "name": "Tilecrest",
+      "tier": "mid",
+      "departments": [
+        "D04"
+      ],
+      "origin": "CZ"
+    },
+    {
+      "name": "Rooflynx",
+      "tier": "budget",
+      "departments": [
+        "D04"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Stormvale",
+      "tier": "mid",
+      "departments": [
+        "D04"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Portivo",
+      "tier": "mid",
+      "departments": [
+        "D05"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Doorvik",
+      "tier": "budget",
+      "departments": [
+        "D05"
+      ],
+      "origin": "PL"
+    },
+    {
+      "name": "Fenstrom",
+      "tier": "premium",
+      "departments": [
+        "D05"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Glasshaven",
+      "tier": "mid",
+      "departments": [
+        "D05"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Treppenhof",
+      "tier": "premium",
+      "departments": [
+        "D05"
+      ],
+      "origin": "AT"
+    },
+    {
+      "name": "Klinkmann",
+      "tier": "mid",
+      "departments": [
+        "D05",
+        "D09"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Velaro",
+      "tier": "mid",
+      "departments": [
+        "D05"
+      ],
+      "origin": "ES"
+    },
+    {
+      "name": "Stepwise Stairs",
+      "tier": "budget",
+      "departments": [
+        "D05"
+      ],
+      "origin": "CZ"
+    },
+    {
+      "name": "Blindora",
+      "tier": "budget",
+      "departments": [
+        "D05"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Brightsill",
+      "tier": "mid",
+      "departments": [
+        "D05"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Floorana",
+      "tier": "budget",
+      "departments": [
+        "D06"
+      ],
+      "origin": "BE"
+    },
+    {
+      "name": "Parketti",
+      "tier": "premium",
+      "departments": [
+        "D06"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Tegelhuis",
+      "tier": "mid",
+      "departments": [
+        "D06"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Ceramondo",
+      "tier": "mid",
+      "departments": [
+        "D06"
+      ],
+      "origin": "ES"
+    },
+    {
+      "name": "Grespiano",
+      "tier": "premium",
+      "departments": [
+        "D06"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Plankwell",
+      "tier": "mid",
+      "departments": [
+        "D06"
+      ],
+      "origin": "SE"
+    },
+    {
+      "name": "Carpetta",
+      "tier": "budget",
+      "departments": [
+        "D06"
+      ],
+      "origin": "BE"
+    },
+    {
+      "name": "Tilora",
+      "tier": "budget",
+      "departments": [
+        "D06"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Azulvia",
+      "tier": "mid",
+      "departments": [
+        "D06"
+      ],
+      "origin": "ES"
+    },
+    {
+      "name": "Groutex",
+      "tier": "mid",
+      "departments": [
+        "D06",
+        "D01"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Colorvane",
+      "tier": "mid",
+      "departments": [
+        "D07"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Verfhaus",
+      "tier": "budget",
+      "departments": [
+        "D07"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Pigmento",
+      "tier": "premium",
+      "departments": [
+        "D07"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Lakkra",
+      "tier": "mid",
+      "departments": [
+        "D07"
+      ],
+      "origin": "DK"
+    },
+    {
+      "name": "Brushwell",
+      "tier": "budget",
+      "departments": [
+        "D07",
+        "D08"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Tapetto",
+      "tier": "mid",
+      "departments": [
+        "D07"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Muralis",
+      "tier": "premium",
+      "departments": [
+        "D07"
+      ],
+      "origin": "FR"
+    },
+    {
+      "name": "Lasurio",
+      "tier": "mid",
+      "departments": [
+        "D07",
+        "D02"
+      ],
+      "origin": "AT"
+    },
+    {
+      "name": "Rollmeister",
+      "tier": "mid",
+      "departments": [
+        "D07"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Hue & Hearth",
+      "tier": "premium",
+      "departments": [
+        "D07"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Ferrocraft",
+      "tier": "mid",
+      "departments": [
+        "D08"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Nordwerk",
+      "tier": "premium",
+      "departments": [
+        "D08"
+      ],
+      "origin": "SE"
+    },
+    {
+      "name": "Torvex",
+      "tier": "premium",
+      "departments": [
+        "D08"
+      ],
+      "origin": "AT"
+    },
+    {
+      "name": "Kraftlund",
+      "tier": "mid",
+      "departments": [
+        "D08"
+      ],
+      "origin": "DK"
+    },
+    {
+      "name": "Voltaris",
+      "tier": "budget",
+      "departments": [
+        "D08",
+        "D14"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Hammerfeld",
+      "tier": "mid",
+      "departments": [
+        "D08"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Steiglux",
+      "tier": "mid",
+      "departments": [
+        "D08"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Workforge",
+      "tier": "mid",
+      "departments": [
+        "D08"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Sentrawear",
+      "tier": "mid",
+      "departments": [
+        "D08"
+      ],
+      "origin": "BE"
+    },
+    {
+      "name": "Ironvale Tools",
+      "tier": "budget",
+      "departments": [
+        "D08"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Tianrex",
+      "tier": "budget",
+      "departments": [
+        "D08"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Schraubwerk",
+      "tier": "mid",
+      "departments": [
+        "D09"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Ankora",
+      "tier": "premium",
+      "departments": [
+        "D09"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Boltara",
+      "tier": "budget",
+      "departments": [
+        "D09"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Fixalto",
+      "tier": "mid",
+      "departments": [
+        "D09"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Nailor",
+      "tier": "budget",
+      "departments": [
+        "D09"
+      ],
+      "origin": "PL"
+    },
+    {
+      "name": "Hookwell",
+      "tier": "budget",
+      "departments": [
+        "D09",
+        "D13"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Lockvard",
+      "tier": "premium",
+      "departments": [
+        "D09",
+        "D05"
+      ],
+      "origin": "SE"
+    },
+    {
+      "name": "Brackenfix",
+      "tier": "mid",
+      "departments": [
+        "D09"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Clampton",
+      "tier": "mid",
+      "departments": [
+        "D09",
+        "D08"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Riveto",
+      "tier": "mid",
+      "departments": [
+        "D09"
+      ],
+      "origin": "ES"
+    },
+    {
+      "name": "Lumiveld",
+      "tier": "mid",
+      "departments": [
+        "D10"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Voltena",
+      "tier": "mid",
+      "departments": [
+        "D10"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Kabelstad",
+      "tier": "budget",
+      "departments": [
+        "D10"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Brightora",
+      "tier": "budget",
+      "departments": [
+        "D10",
+        "D15"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Lampiano",
+      "tier": "premium",
+      "departments": [
+        "D10"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Switchwell",
+      "tier": "mid",
+      "departments": [
+        "D10"
+      ],
+      "origin": "BE"
+    },
+    {
+      "name": "Glowmark",
+      "tier": "budget",
+      "departments": [
+        "D10"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Ampero",
+      "tier": "mid",
+      "departments": [
+        "D10"
+      ],
+      "origin": "CZ"
+    },
+    {
+      "name": "Lysvik",
+      "tier": "premium",
+      "departments": [
+        "D10"
+      ],
+      "origin": "SE"
+    },
+    {
+      "name": "Wattson & Reed",
+      "tier": "mid",
+      "departments": [
+        "D10"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Aqualine Pro",
+      "tier": "premium",
+      "departments": [
+        "D11"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Rubinetto",
+      "tier": "premium",
+      "departments": [
+        "D11"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Badkraft",
+      "tier": "mid",
+      "departments": [
+        "D11"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Tubalis",
+      "tier": "mid",
+      "departments": [
+        "D11",
+        "D12"
+      ],
+      "origin": "PL"
+    },
+    {
+      "name": "Sanivera",
+      "tier": "mid",
+      "departments": [
+        "D11"
+      ],
+      "origin": "ES"
+    },
+    {
+      "name": "Douchio",
+      "tier": "budget",
+      "departments": [
+        "D11"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Flowmark",
+      "tier": "budget",
+      "departments": [
+        "D11"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Kranvik",
+      "tier": "mid",
+      "departments": [
+        "D11"
+      ],
+      "origin": "DK"
+    },
+    {
+      "name": "Basinco",
+      "tier": "budget",
+      "departments": [
+        "D11"
+      ],
+      "origin": "CZ"
+    },
+    {
+      "name": "Rivulet Brass",
+      "tier": "premium",
+      "departments": [
+        "D11"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Thermagus",
+      "tier": "mid",
+      "departments": [
+        "D12"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Radiona",
+      "tier": "mid",
+      "departments": [
+        "D12"
+      ],
+      "origin": "BE"
+    },
+    {
+      "name": "Calorvik",
+      "tier": "premium",
+      "departments": [
+        "D12"
+      ],
+      "origin": "SE"
+    },
+    {
+      "name": "Kaminhof",
+      "tier": "premium",
+      "departments": [
+        "D12"
+      ],
+      "origin": "AT"
+    },
+    {
+      "name": "Ventaris",
+      "tier": "mid",
+      "departments": [
+        "D12"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Breezewell",
+      "tier": "budget",
+      "departments": [
+        "D12"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Warmetta",
+      "tier": "budget",
+      "departments": [
+        "D12"
+      ],
+      "origin": "PL"
+    },
+    {
+      "name": "Aerolund",
+      "tier": "mid",
+      "departments": [
+        "D12"
+      ],
+      "origin": "DK"
+    },
+    {
+      "name": "Fireholm",
+      "tier": "mid",
+      "departments": [
+        "D12",
+        "D14"
+      ],
+      "origin": "CZ"
+    },
+    {
+      "name": "Frostline Air",
+      "tier": "mid",
+      "departments": [
+        "D12"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Kuchenholm",
+      "tier": "mid",
+      "departments": [
+        "D13"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Cucinora",
+      "tier": "premium",
+      "departments": [
+        "D13"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Keukenvorm",
+      "tier": "budget",
+      "departments": [
+        "D13"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Shelvio",
+      "tier": "budget",
+      "departments": [
+        "D13"
+      ],
+      "origin": "PL"
+    },
+    {
+      "name": "Ovenbrook",
+      "tier": "mid",
+      "departments": [
+        "D13"
+      ],
+      "origin": "FR"
+    },
+    {
+      "name": "Stovara",
+      "tier": "premium",
+      "departments": [
+        "D13"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Neatvault",
+      "tier": "budget",
+      "departments": [
+        "D13"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Glansa",
+      "tier": "mid",
+      "departments": [
+        "D13"
+      ],
+      "origin": "SE"
+    },
+    {
+      "name": "Grepello",
+      "tier": "mid",
+      "departments": [
+        "D13",
+        "D09"
+      ],
+      "origin": "ES"
+    },
+    {
+      "name": "Pantrywise",
+      "tier": "mid",
+      "departments": [
+        "D13"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Tuinvreugd",
+      "tier": "mid",
+      "departments": [
+        "D14"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Gartenvoll",
+      "tier": "premium",
+      "departments": [
+        "D14"
+      ],
+      "origin": "DE"
+    },
+    {
+      "name": "Verdalia",
+      "tier": "mid",
+      "departments": [
+        "D14"
+      ],
+      "origin": "IT"
+    },
+    {
+      "name": "Mowbrook",
+      "tier": "mid",
+      "departments": [
+        "D14"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Embervale",
+      "tier": "premium",
+      "departments": [
+        "D14"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Patiora",
+      "tier": "budget",
+      "departments": [
+        "D14"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Hortensio",
+      "tier": "mid",
+      "departments": [
+        "D14"
+      ],
+      "origin": "ES"
+    },
+    {
+      "name": "Seedwell",
+      "tier": "budget",
+      "departments": [
+        "D14"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Greensward",
+      "tier": "mid",
+      "departments": [
+        "D14"
+      ],
+      "origin": "BE"
+    },
+    {
+      "name": "Charbrook",
+      "tier": "mid",
+      "departments": [
+        "D14",
+        "D15"
+      ],
+      "origin": "US"
+    },
+    {
+      "name": "Terrafina",
+      "tier": "budget",
+      "departments": [
+        "D14"
+      ],
+      "origin": "PL"
+    },
+    {
+      "name": "Shedmore",
+      "tier": "budget",
+      "departments": [
+        "D14"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Yulevik",
+      "tier": "mid",
+      "departments": [
+        "D15"
+      ],
+      "origin": "DK"
+    },
+    {
+      "name": "Frostberry",
+      "tier": "budget",
+      "departments": [
+        "D15"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Twinkla",
+      "tier": "budget",
+      "departments": [
+        "D15",
+        "D10"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Kerstglans",
+      "tier": "mid",
+      "departments": [
+        "D15"
+      ],
+      "origin": "NL"
+    },
+    {
+      "name": "Splashwell",
+      "tier": "budget",
+      "departments": [
+        "D15"
+      ],
+      "origin": "CN"
+    },
+    {
+      "name": "Winterhof",
+      "tier": "mid",
+      "departments": [
+        "D15"
+      ],
+      "origin": "AT"
+    },
+    {
+      "name": "Noelle Maison",
+      "tier": "premium",
+      "departments": [
+        "D15"
+      ],
+      "origin": "FR"
+    },
+    {
+      "name": "Snowbright",
+      "tier": "mid",
+      "departments": [
+        "D15"
+      ],
+      "origin": "US"
+    }
+  ]
+}

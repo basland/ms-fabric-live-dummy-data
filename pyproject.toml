@@ -1,0 +1,93 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "brick-and-batch"
+dynamic = ["version"]
+description = "Live ERP/CRM dummy data for Microsoft Fabric: a fictional European DIY and building-materials retailer that keeps a lakehouse filled with realistic, daily-changing source-system data."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Bas Land" }]
+keywords = ["microsoft-fabric", "lakehouse", "delta-lake", "synthetic-data", "dummy-data", "erp", "crm", "data-engineering"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Software Development :: Testing",
+]
+# Minimum versions only: Fabric preinstalls these and they must never be force-upgraded.
+dependencies = [
+    "numpy>=1.24",
+    "pyarrow>=14",
+    "deltalake>=0.18",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.5",
+    "mypy>=1.8",
+    "build>=1.0",
+    "twine>=5.0",
+]
+# Local Fabric Runtime 2.0 mirror (read-back checks only; never a runtime dependency).
+spark = [
+    "pyspark>=4.1",
+    "delta-spark>=4.2",
+]
+
+[project.scripts]
+brick-and-batch = "brick_and_batch.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/basland/ms-fabric-live-dummy-data"
+Source = "https://github.com/basland/ms-fabric-live-dummy-data"
+Changelog = "https://github.com/basland/ms-fabric-live-dummy-data/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/brick_and_batch/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/brick_and_batch"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/brick_and_batch", "tests", "README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["E501", "RUF001", "RUF002", "RUF003", "SIM108", "B905"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["brick_and_batch"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = false
+files = ["src/brick_and_batch"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -m 'not slow and not fabric and not spark'"
+markers = [
+    "slow: long-running tests (nightly CI); run with -m slow",
+    "fabric: needs a Microsoft Fabric workspace; run with -m fabric",
+    "spark: needs the local Fabric Runtime 2.0 environment (pyspark + delta-spark + Java 21); run with -m spark",
+]
+filterwarnings = ["ignore::DeprecationWarning:deltalake.*"]

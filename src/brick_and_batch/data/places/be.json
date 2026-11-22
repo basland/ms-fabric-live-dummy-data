@@ -1,0 +1,586 @@
+{
+  "country": "BE",
+  "language": "nl",
+  "postal_code_format": "NNNN",
+  "cities": [
+    {
+      "name": "Bruxelles",
+      "region": "Bruxelles-Capitale",
+      "population_k": 1240,
+      "postal_range": [
+        1000,
+        1210
+      ]
+    },
+    {
+      "name": "Antwerpen",
+      "region": "Antwerpen",
+      "population_k": 530,
+      "postal_range": [
+        2000,
+        2180
+      ]
+    },
+    {
+      "name": "Gent",
+      "region": "Oost-Vlaanderen",
+      "population_k": 265,
+      "postal_range": [
+        9000,
+        9052
+      ]
+    },
+    {
+      "name": "Charleroi",
+      "region": "Hainaut",
+      "population_k": 202,
+      "postal_range": [
+        6000,
+        6061
+      ]
+    },
+    {
+      "name": "Liège",
+      "region": "Liège",
+      "population_k": 197,
+      "postal_range": [
+        4000,
+        4032
+      ]
+    },
+    {
+      "name": "Brugge",
+      "region": "West-Vlaanderen",
+      "population_k": 119,
+      "postal_range": [
+        8000,
+        8310
+      ]
+    },
+    {
+      "name": "Namur",
+      "region": "Namur",
+      "population_k": 112,
+      "postal_range": [
+        5000,
+        5101
+      ]
+    },
+    {
+      "name": "Leuven",
+      "region": "Vlaams-Brabant",
+      "population_k": 102,
+      "postal_range": [
+        3000,
+        3012
+      ]
+    },
+    {
+      "name": "Mons",
+      "region": "Hainaut",
+      "population_k": 96,
+      "postal_range": [
+        7000,
+        7034
+      ]
+    },
+    {
+      "name": "Aalst",
+      "region": "Oost-Vlaanderen",
+      "population_k": 89,
+      "postal_range": [
+        9300,
+        9320
+      ]
+    },
+    {
+      "name": "Mechelen",
+      "region": "Antwerpen",
+      "population_k": 87,
+      "postal_range": [
+        2800,
+        2812
+      ]
+    },
+    {
+      "name": "La Louvière",
+      "region": "Hainaut",
+      "population_k": 81,
+      "postal_range": [
+        7100,
+        7141
+      ]
+    },
+    {
+      "name": "Hasselt",
+      "region": "Limburg",
+      "population_k": 80,
+      "postal_range": [
+        3500,
+        3512
+      ]
+    },
+    {
+      "name": "Sint-Niklaas",
+      "region": "Oost-Vlaanderen",
+      "population_k": 80,
+      "postal_range": [
+        9100,
+        9112
+      ]
+    },
+    {
+      "name": "Kortrijk",
+      "region": "West-Vlaanderen",
+      "population_k": 78,
+      "postal_range": [
+        8500,
+        8511
+      ]
+    },
+    {
+      "name": "Oostende",
+      "region": "West-Vlaanderen",
+      "population_k": 72,
+      "postal_range": [
+        8400,
+        8400
+      ]
+    },
+    {
+      "name": "Tournai",
+      "region": "Hainaut",
+      "population_k": 69,
+      "postal_range": [
+        7500,
+        7548
+      ]
+    },
+    {
+      "name": "Genk",
+      "region": "Limburg",
+      "population_k": 67,
+      "postal_range": [
+        3600,
+        3600
+      ]
+    },
+    {
+      "name": "Seraing",
+      "region": "Liège",
+      "population_k": 64,
+      "postal_range": [
+        4100,
+        4102
+      ]
+    },
+    {
+      "name": "Roeselare",
+      "region": "West-Vlaanderen",
+      "population_k": 64,
+      "postal_range": [
+        8800,
+        8800
+      ]
+    },
+    {
+      "name": "Mouscron",
+      "region": "Hainaut",
+      "population_k": 59,
+      "postal_range": [
+        7700,
+        7712
+      ]
+    },
+    {
+      "name": "Verviers",
+      "region": "Liège",
+      "population_k": 55,
+      "postal_range": [
+        4800,
+        4802
+      ]
+    },
+    {
+      "name": "Beveren",
+      "region": "Oost-Vlaanderen",
+      "population_k": 49,
+      "postal_range": [
+        9120,
+        9130
+      ]
+    },
+    {
+      "name": "Beringen",
+      "region": "Limburg",
+      "population_k": 47,
+      "postal_range": [
+        3580,
+        3583
+      ]
+    },
+    {
+      "name": "Dendermonde",
+      "region": "Oost-Vlaanderen",
+      "population_k": 46,
+      "postal_range": [
+        9200,
+        9200
+      ]
+    },
+    {
+      "name": "Turnhout",
+      "region": "Antwerpen",
+      "population_k": 45,
+      "postal_range": [
+        2300,
+        2300
+      ]
+    },
+    {
+      "name": "Vilvoorde",
+      "region": "Vlaams-Brabant",
+      "population_k": 45,
+      "postal_range": [
+        1800,
+        1800
+      ]
+    },
+    {
+      "name": "Lokeren",
+      "region": "Oost-Vlaanderen",
+      "population_k": 42,
+      "postal_range": [
+        9160,
+        9160
+      ]
+    },
+    {
+      "name": "Sint-Truiden",
+      "region": "Limburg",
+      "population_k": 41,
+      "postal_range": [
+        3800,
+        3806
+      ]
+    },
+    {
+      "name": "Geel",
+      "region": "Antwerpen",
+      "population_k": 41,
+      "postal_range": [
+        2440,
+        2440
+      ]
+    },
+    {
+      "name": "Herstal",
+      "region": "Liège",
+      "population_k": 40,
+      "postal_range": [
+        4040,
+        4042
+      ]
+    },
+    {
+      "name": "Halle",
+      "region": "Vlaams-Brabant",
+      "population_k": 40,
+      "postal_range": [
+        1500,
+        1502
+      ]
+    },
+    {
+      "name": "Ninove",
+      "region": "Oost-Vlaanderen",
+      "population_k": 39,
+      "postal_range": [
+        9400,
+        9406
+      ]
+    },
+    {
+      "name": "Waregem",
+      "region": "West-Vlaanderen",
+      "population_k": 38,
+      "postal_range": [
+        8790,
+        8793
+      ]
+    },
+    {
+      "name": "Mol",
+      "region": "Antwerpen",
+      "population_k": 37,
+      "postal_range": [
+        2400,
+        2400
+      ]
+    },
+    {
+      "name": "Châtelet",
+      "region": "Hainaut",
+      "population_k": 36,
+      "postal_range": [
+        6200,
+        6200
+      ]
+    },
+    {
+      "name": "Ieper",
+      "region": "West-Vlaanderen",
+      "population_k": 35,
+      "postal_range": [
+        8900,
+        8908
+      ]
+    },
+    {
+      "name": "Lommel",
+      "region": "Limburg",
+      "population_k": 35,
+      "postal_range": [
+        3920,
+        3920
+      ]
+    },
+    {
+      "name": "Wavre",
+      "region": "Brabant wallon",
+      "population_k": 34,
+      "postal_range": [
+        1300,
+        1301
+      ]
+    },
+    {
+      "name": "Tongeren",
+      "region": "Limburg",
+      "population_k": 31,
+      "postal_range": [
+        3700,
+        3700
+      ]
+    },
+    {
+      "name": "Ottignies-Louvain-la-Neuve",
+      "region": "Brabant wallon",
+      "population_k": 31,
+      "postal_range": [
+        1340,
+        1348
+      ]
+    },
+    {
+      "name": "Arlon",
+      "region": "Luxembourg",
+      "population_k": 30,
+      "postal_range": [
+        6700,
+        6706
+      ]
+    },
+    {
+      "name": "Nivelles",
+      "region": "Brabant wallon",
+      "population_k": 28,
+      "postal_range": [
+        1400,
+        1402
+      ]
+    },
+    {
+      "name": "Marche-en-Famenne",
+      "region": "Luxembourg",
+      "population_k": 17,
+      "postal_range": [
+        6900,
+        6900
+      ]
+    },
+    {
+      "name": "Bastogne",
+      "region": "Luxembourg",
+      "population_k": 16,
+      "postal_range": [
+        6600,
+        6600
+      ]
+    }
+  ],
+  "street_names": [
+    "Kerkstraat",
+    "Stationsstraat",
+    "Dorpsstraat",
+    "Molenstraat",
+    "Schoolstraat",
+    "Nieuwstraat",
+    "Kapelstraat",
+    "Kloosterstraat",
+    "Markt",
+    "Grote Markt",
+    "Steenweg",
+    "Brugstraat",
+    "Veldstraat",
+    "Hoogstraat",
+    "Statiestraat",
+    "Kasteelstraat",
+    "Bosstraat",
+    "Heidestraat",
+    "Beekstraat",
+    "Meersstraat",
+    "Broekstraat",
+    "Hofstraat",
+    "Leopoldlaan",
+    "Koning Albertlaan",
+    "Koningin Astridlaan",
+    "Boudewijnlaan",
+    "Kardinaal Mercierlaan",
+    "Gemeentestraat",
+    "Nieuwe Steenweg",
+    "Zandstraat",
+    "Kouterstraat",
+    "Akkerstraat",
+    "Lindenlaan",
+    "Eikenlaan",
+    "Beukenlaan",
+    "Populierenlaan",
+    "Wilgenstraat",
+    "Rozenstraat",
+    "Tulpenstraat",
+    "Sint-Jansstraat",
+    "Sint-Pietersstraat",
+    "Sint-Martinusstraat",
+    "Driesstraat",
+    "Hoekstraat",
+    "Kerkhofstraat",
+    "Smisstraat",
+    "Pastorijstraat",
+    "Spoorwegstraat",
+    "Vaartstraat",
+    "Kanaalstraat",
+    "Bergstraat",
+    "Vijverstraat",
+    "Weverstraat",
+    "Tramstraat",
+    "Rue de la Gare",
+    "Rue de l'Église",
+    "Rue Haute",
+    "Rue du Moulin",
+    "Rue de la Station",
+    "Grand-Place",
+    "Place communale",
+    "Rue des Écoles",
+    "Rue de Bruxelles",
+    "Chaussée de Namur",
+    "Chaussée de Bruxelles",
+    "Chaussée de Louvain",
+    "Avenue Albert Ier",
+    "Avenue Reine Astrid",
+    "Rue du Centre",
+    "Rue de la Chapelle",
+    "Rue des Champs",
+    "Rue du Château",
+    "Rue Saint-Martin",
+    "Rue du Pont",
+    "Rue Neuve",
+    "Rue des Prés",
+    "Rue du Calvaire",
+    "Rue des Fusillés",
+    "Rue Joseph Wauters",
+    "Rue de Liège",
+    "Rue de Mons",
+    "Avenue des Tilleuls",
+    "Rue des Bruyères",
+    "Rue de la Croix",
+    "Rue du Bois",
+    "Rue des Hêtres",
+    "Rue de la Libération",
+    "Avenue de la Paix",
+    "Rue du Village",
+    "Rue de Namur"
+  ],
+  "industrial_street_names": [
+    "Industrieweg",
+    "Industriezone",
+    "Industriepark",
+    "Ambachtsstraat",
+    "Nijverheidsstraat",
+    "Industrielaan",
+    "Ambachtenlaan",
+    "Nijverheidslaan",
+    "Zoning Industriel",
+    "Parc industriel",
+    "Rue de l'Industrie",
+    "Avenue de l'Industrie",
+    "Rue des Artisans",
+    "Zone artisanale",
+    "Rue du Zoning"
+  ],
+  "business": {
+    "legal_forms": [
+      {
+        "form": "BV",
+        "weight": 0.45
+      },
+      {
+        "form": "SRL",
+        "weight": 0.3
+      },
+      {
+        "form": "NV",
+        "weight": 0.1
+      },
+      {
+        "form": "SA",
+        "weight": 0.08
+      },
+      {
+        "form": "CV",
+        "weight": 0.07
+      }
+    ],
+    "trade_words": [
+      "Bouw",
+      "Bouwbedrijf",
+      "Aannemingen",
+      "Schilderwerken",
+      "Dakwerken",
+      "Elektriciteit",
+      "Tuinaanleg",
+      "Sanitair",
+      "Verwarming",
+      "Schrijnwerkerij",
+      "Tegelwerken",
+      "Renovatie",
+      "Vastgoed",
+      "Bouwonderneming",
+      "Algemene Bouwwerken",
+      "Construction",
+      "Toitures",
+      "Peinture",
+      "Électricité",
+      "Chauffage",
+      "Sanitaire",
+      "Menuiserie",
+      "Parachèvement",
+      "Rénovation",
+      "Carrelages",
+      "Jardins",
+      "Entreprise générale",
+      "Immobilière",
+      "Maçonnerie",
+      "Plomberie"
+    ],
+    "name_templates": [
+      "{last_name} {trade} {legal_form}",
+      "{trade} {last_name} {legal_form}",
+      "{last_name} & {last_name2} {legal_form}",
+      "{trade} {city} {legal_form}",
+      "{last_name} {trade}",
+      "{last_name}-{last_name2} {legal_form}",
+      "{trade} {last_name} & Co {legal_form}"
+    ]
+  }
+}
