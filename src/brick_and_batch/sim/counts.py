@@ -16,7 +16,7 @@ import numpy as np
 from brick_and_batch.core.calendar import is_working_day, opening_hours
 from brick_and_batch.core.clock import local_instant
 from brick_and_batch.core.ids import allocate_ids_by_company
-from brick_and_batch.core.rng import keyed_int, keyed_unit
+from brick_and_batch.core.rng import Streams, keyed_int, keyed_unit
 from brick_and_batch.sim import inventory as inv
 from brick_and_batch.sim.context import Context
 from brick_and_batch.sim.frame import Masked
@@ -86,12 +86,20 @@ def daily(ctx: Context) -> None:
     days_since = np.maximum(d - g["last_count"][idx], 0)
     rate = 0.002 + 0.028 * keyed_unit(ctx.seed, "shrink.rate", cat.subcategory[prods[idx]])
     rate = np.where(net.is_dc[slots], rate / 3, rate)
-    rs = ctx.stream("count.shrink")
     lam = np.maximum(book, 0) / 1000 * rate * days_since / 365
-    loss = np.minimum(rs.poisson(lam, idx.size) * 1000, np.maximum(book, 0))
-    miscount = np.where(
-        rs.bernoulli(MISCOUNT_SHARE, idx.size), np.where(rs.bernoulli(0.5, idx.size), 1000, -1000), 0
+    # one stream per warehouse: draws grouped by warehouse, then put back in row order
+    order = np.argsort(slots, kind="stable")
+    keys, sizes = np.unique(slots[order], return_counts=True)
+    rs = Streams(ctx.seed, "count.shrink", net.warehouse_id[keys], d).sized(sizes)
+    drawn_loss, odd, up = (
+        rs.poisson(lam[order], idx.size),
+        rs.bernoulli(MISCOUNT_SHARE, idx.size),
+        rs.bernoulli(0.5, idx.size),
     )
+    pois, is_odd, is_up = (np.empty_like(x) for x in (drawn_loss, odd, up))
+    pois[order], is_odd[order], is_up[order] = drawn_loss, odd, up
+    loss = np.minimum(pois * 1000, np.maximum(book, 0))
+    miscount = np.where(is_odd, np.where(is_up, 1000, -1000), 0)
     # stock already picked for transfers is not counted away
     counted_qty = np.maximum(book - loss + miscount, np.maximum(g["reserved"][idx], 0))
     diff = counted_qty - book

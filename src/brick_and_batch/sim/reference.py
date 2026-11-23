@@ -241,17 +241,26 @@ def _suppliers(ctx: Context) -> None:
     )
 
 
+def min_order_quantity(world, products: np.ndarray) -> np.ndarray:
+    """Minimum order quantity in purchase units (1 for pallets)."""
+    cat = world.catalog
+    pallet = world.__dict__.get("_pallet_mask")
+    if pallet is None:
+        pallet = np.array([u == "PAL" for u in cat.purchase_uom], dtype=bool)
+        world.__dict__["_pallet_mask"] = pallet
+    products = np.asarray(products, dtype=np.int64)
+    return np.where(
+        pallet[products], 1, keyed_int(world.seed, "supplier.moq", 1, 6, cat.product_id[products])
+    ).astype(np.int64)
+
+
 def emit_product_suppliers(ctx: Context, products: np.ndarray, created_ts: np.ndarray) -> None:
     cat = ctx.world.catalog
     if not products.size:
         return
     sid = supplier_ids(len(cat.supplier_info))[cat.supplier[products]]
     item = keyed_int(ctx.seed, "supplier.item", 10**7, 10**8, cat.product_id[products])
-    moq = np.where(
-        np.isin(np.array(cat.purchase_uom)[products], ["PAL"]),
-        1,
-        keyed_int(ctx.seed, "supplier.moq", 1, 6, cat.product_id[products]),
-    )
+    moq = min_order_quantity(ctx.world, products)
     ctx.out.add_rows(
         "erp.product_supplier",
         {

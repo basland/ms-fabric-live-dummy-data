@@ -6,13 +6,16 @@ gets the same name, and a move (address version + 1) gets a new address. Nothing
 
 from __future__ import annotations
 
+import itertools
+import re
 import unicodedata
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 from typing import Any
 
 import numpy as np
 
+from brick_and_batch.core.ids import keyed_permutation, person_number
 from brick_and_batch.core.rng import keyed_int, keyed_u64, keyed_unit, keyed_weighted
 from brick_and_batch.world import data
 from brick_and_batch.world.geo import COUNTRIES, COUNTRY_CODES, format_digits
@@ -32,9 +35,13 @@ _TRANSLIT = str.maketrans(
 )
 
 
+_NOT_SLUG = re.compile(r"[^A-Za-z0-9.\-]")  # for ASCII, isalnum() is exactly letters and digits
+
+
+@lru_cache(maxsize=1 << 16)  # names come from short lists, so slugs repeat all the time
 def ascii_slug(text: str) -> str:
     t = unicodedata.normalize("NFKD", text.translate(_TRANSLIT))
-    return "".join(ch for ch in t if ch.isascii() and (ch.isalnum() or ch in ".-")).lower()
+    return _NOT_SLUG.sub("", t.encode("ascii", "ignore").decode("ascii")).lower()
 
 
 def _rank_weights(n: int, flatten: float = 6.0) -> np.ndarray:
@@ -229,15 +236,16 @@ def phones(seed: int, country: str, keys: Any, version: Any = 0) -> list[str]:
     keys = np.asarray(keys, dtype=np.int64)
     prefix, groups = _MOBILE[country]
     raw = keyed_u64(seed, "phone", keys, np.broadcast_to(np.asarray(version, dtype=np.int64), keys.shape))
-    out = []
-    for r in raw.tolist():
-        digits = f"{r % 10**12:012d}"
-        parts, pos = [], 0
-        for g in groups:
-            parts.append(digits[pos : pos + g])
-            pos += g
-        out.append(prefix + parts[0] + (" " + " ".join(parts[1:]) if len(parts) > 1 else ""))
-    return out
+    digits = [f"{r:012d}" for r in (raw % np.uint64(10**12)).tolist()]
+    cuts = np.cumsum((0, *groups)).tolist()
+    if len(groups) == 2:
+        a, b, c = cuts
+        return [f"{prefix}{d[a:b]} {d[b:c]}" for d in digits]
+    if len(groups) == 3:
+        a, b, c, e = cuts
+        return [f"{prefix}{d[a:b]} {d[b:c]} {d[c:e]}" for d in digits]
+    spans = list(itertools.pairwise(cuts))
+    return [prefix + " ".join(d[a:b] for a, b in spans) for d in digits]
 
 
 def emails(
@@ -268,31 +276,109 @@ def emails(
     return out
 
 
+def customer_emails(
+    seed: int,
+    first: list[str],
+    last: list[str],
+    keys: Any,
+    version: Any = 0,
+    company_domains: list[str | None] | None = None,
+) -> list[str]:
+    """E-mail of a customer person (ERP customer, CRM contact behind a business, loyalty member,
+    lead): one rule for every system, keyed by the person's name key and contact version. A
+    business person uses the company domain, a private person a keyed e-mail provider."""
+    keys = np.asarray(keys, dtype=np.int64)
+    ver = np.broadcast_to(np.asarray(version, dtype=np.int64), keys.shape)
+    prov = keyed_u64(seed, "customer.mailprov", keys, ver) % len(EMAIL_PROVIDERS)
+    doms = company_domains if company_domains is not None else [None] * keys.size
+    domains = [d or f"{EMAIL_PROVIDERS[int(p)]}.example" for d, p in zip(doms, prov.tolist())]
+    return emails(seed, first, last, keys, ver, domains)
+
+
 # -- businesses ---------------------------------------------------------------------------------------
 
 
+# Part of a city a business names itself after ("Bau Berlin Nord GmbH"), per country language.
+_QUARTERS = {
+    "NL": ("Noord", "Zuid", "Oost", "West", "Centrum"),
+    "BE": ("Noord", "Zuid", "Oost", "West", "Centrum"),
+    "DE": ("Nord", "Süd", "Ost", "West", "Mitte"),
+    "AT": ("Nord", "Süd", "Ost", "West", "Mitte"),
+    "CH": ("Nord", "Süd", "Ost", "West", "Mitte"),
+    "CZ": ("Sever", "Jih", "Východ", "Západ", "Centrum"),
+    "PL": ("Północ", "Południe", "Wschód", "Zachód", "Centrum"),
+    "SE": ("Norr", "Syd", "Öst", "Väst", "City"),
+}
+OWNER_FULL_NAME_SHARE = 0.45  # "Hans Müller Bau GmbH"
+OWNER_INITIAL_SHARE = 0.3  # "H. Müller Bau GmbH"
+QUARTER_SHARE = 0.75  # "Bau Berlin Nord GmbH"
+SECOND_TRADE_SHARE = 0.35  # "Müller Dach & Fassade GmbH"
+_AND = {"CZ": "a", "PL": "i"}
+CITY_TEMPLATE_WEIGHT = 0.5  # names made of a trade and a city repeat most, so they are rarer
+
+
+_BROTHERS = ("Gebrüder", "Gebr.", "Bröderna")
+
+
+@cache
+def _business_grammar(country: str) -> tuple[np.ndarray, tuple[bool, ...], tuple[bool, ...]]:
+    """Template weights; per template whether the owner's first name can precede the last name
+    (not in "Gebrüder Müller"), and whether a trade word can follow the brothers' last name."""
+    pl = place_lists(country)
+    weights = np.array([CITY_TEMPLATE_WEIGHT if "{city}" in t else 1.0 for t in pl.templates])
+    brothers = tuple(any(w in t for w in _BROTHERS) for t in pl.templates)
+    owner = tuple("{last_name}" in t and not b for t, b in zip(pl.templates, brothers))
+    trade = tuple(b and "{trade}" not in t for t, b in zip(pl.templates, brothers))
+    return weights, owner, trade
+
+
 def business_names(seed: int, country: str, keys: Any, city: list[str] | None = None) -> list[str]:
+    """Business names from the country grammar. The owner's first name or initial and a part of
+    the city widen the grammar, so names rarely repeat even with hundreds of thousands of
+    businesses in a country."""
     keys = np.asarray(keys, dtype=np.int64)
     pl = place_lists(country)
+    weights, owner_ok, trade_ok = _business_grammar(country)
     p1 = persons(seed, country, keys, salt="biz.p1")
     p2 = persons(seed, country, keys, salt="biz.p2")
-    ti = keyed_int(seed, "biz.template", 0, len(pl.templates), keys)
+    ti = keyed_weighted(seed, "biz.template", weights, keys)
     tr = keyed_int(seed, "biz.trade", 0, len(pl.trades), keys)
+    tr2 = keyed_int(seed, "biz.trade2", 0, len(pl.trades), keys)
+    trade2_u = keyed_unit(seed, "biz.trade2.share", keys)
     lf = keyed_weighted(seed, "biz.legal", pl.legal_weights, keys)
     ci = keyed_weighted(seed, "biz.city", pl.city_weights, keys)
+    owner_u = keyed_unit(seed, "biz.owner", keys)
+    quarter_u = keyed_unit(seed, "biz.quarter", keys)
+    quarters = _QUARTERS.get(country, _QUARTERS["DE"])
     out = []
     for i in range(keys.size):
-        tmpl = pl.templates[int(ti[i])]
+        t = int(ti[i])
+        last = p1.last_name[i]
+        if owner_ok[t] and owner_u[i] < OWNER_FULL_NAME_SHARE:
+            last = f"{p1.first_name[i]} {last}"
+        elif owner_ok[t] and owner_u[i] < OWNER_FULL_NAME_SHARE + OWNER_INITIAL_SHARE:
+            last = f"{p1.first_name[i][:1]}. {last}"
+        elif trade_ok[t] and owner_u[i] < OWNER_FULL_NAME_SHARE + OWNER_INITIAL_SHARE:
+            last = f"{last} {pl.trades[int(tr[i])]}"  # "Gebr. Jansen Bouw B.V."
+        trade = pl.trades[int(tr[i])]
+        other = pl.trades[int(tr2[i])]
+        if trade2_u[i] < SECOND_TRADE_SHARE and other != trade and "&" not in trade + other:
+            trade = f"{trade} {_AND.get(country, '&')} {other}"
+        place = city[i] if city is not None else pl.cities[int(ci[i])]
+        if quarter_u[i] < QUARTER_SHARE:
+            place = f"{place} {quarters[int(quarter_u[i] / QUARTER_SHARE * len(quarters))]}"
         out.append(
             _capitalize(
                 " ".join(
-                    tmpl.format(
-                        last_name=p1.last_name[i],
+                    pl.templates[t]
+                    .format(
+                        last_name=last,
                         last_name2=p2.last_name[i],
-                        city=(city[i] if city is not None else pl.cities[int(ci[i])]),
-                        trade=pl.trades[int(tr[i])],
+                        city=place,
+                        trade=trade,
                         legal_form=pl.legal_forms[int(lf[i])],
-                    ).split()
+                    )
+                    .split()
                 )
             )
         )
@@ -304,16 +390,15 @@ def _capitalize(text: str) -> str:
 
 
 def vat_numbers(seed: int, country: str, keys: Any) -> list[str]:
+    """Unique per country: a keyed bijection of the customer (or prospect) number."""
     keys = np.asarray(keys, dtype=np.int64)
     fmt = COUNTRIES[country].vat_format
-    raw = keyed_u64(seed, "vat.digits", keys)
-    raw2 = keyed_u64(seed, "vat.digits2", keys)
-    return [
-        format_digits(fmt, f"{a % 10**12:012d}{b % 10**12:012d}") for a, b in zip(raw.tolist(), raw2.tolist())
-    ]
+    k = sum(int(m) for m in re.findall(r"\{d(\d+)\}", fmt))
+    nums = keyed_permutation(seed, f"vat.{country}", person_number(keys, 10**k), 10**k)
+    return [format_digits(fmt, f"{int(v):0{k}d}") for v in nums.tolist()]
 
 
 def company_domain(name: str) -> str:
     slug = ascii_slug(name.replace("&", "-").replace(" ", "-"))
-    slug = "-".join(p for p in slug.replace(".", "").split("-") if p)[:40]
+    slug = "-".join(p for p in slug.replace(".", "").split("-") if p)[:40].strip("-")
     return f"{slug}.example"

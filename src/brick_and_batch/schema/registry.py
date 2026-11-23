@@ -90,6 +90,48 @@ AUDIT_COLUMNS = (
 )
 
 
+PARTITION_COLUMN = Column(
+    "partition_month",
+    "int",
+    "Technical: business month (yyyymm) in which the source system created the row. The table is "
+    "partitioned on it; filter on it to read only the months you need.",
+    nullable=False,
+)
+
+# Transactional tables are partitioned by month: updates follow creation closely, so a nightly MERGE
+# only rewrites the current and the previous month (decision 0002).
+PARTITIONED_TABLES = frozenset(
+    {
+        "erp.pos_transaction",
+        "erp.pos_transaction_line",
+        "erp.pos_payment",
+        "erp.sales_order",
+        "erp.sales_order_line",
+        "erp.shipment",
+        "erp.shipment_line",
+        "erp.sales_invoice",
+        "erp.sales_invoice_line",
+        "erp.customer_payment",
+        "erp.purchase_order",
+        "erp.purchase_order_line",
+        "erp.goods_receipt",
+        "erp.goods_receipt_line",
+        "erp.supplier_invoice",
+        "erp.supplier_invoice_line",
+        "erp.supplier_payment",
+        "erp.transfer_order",
+        "erp.transfer_order_line",
+        "erp.stock_movement",
+        "erp.stock_count",
+        "erp.stock_count_line",
+        "erp.journal_entry",
+        "erp.journal_entry_line",
+        "crm.activity",
+        "crm.loyalty_transaction",
+    }
+)
+
+
 @dataclass(frozen=True)
 class Table:
     schema: str
@@ -109,8 +151,21 @@ class Table:
         return f"{self.schema}.{self.name}"
 
     @property
+    def partitioned(self) -> bool:
+        return self.full_name in PARTITIONED_TABLES
+
+    @property
+    def partition_by(self) -> list[str]:
+        return [PARTITION_COLUMN.name] if self.partitioned else []
+
+    @property
+    def id_counter(self) -> str:
+        """Name of the id counter the primary key is allocated from (see ``core.ids``)."""
+        return self.name if self.schema == "erp" else self.full_name
+
+    @property
     def all_columns(self) -> tuple[Column, ...]:
-        return self.columns + AUDIT_COLUMNS
+        return self.columns + AUDIT_COLUMNS + ((PARTITION_COLUMN,) if self.partitioned else ())
 
     @property
     def column_names(self) -> list[str]:
@@ -133,7 +188,12 @@ class Table:
 
     @property
     def patch_schema(self) -> pa.Schema:
-        cols = [self.column(self.primary_key), *(self.column(n) for n in self.mutable_columns)]
+        """Primary key, partition column (if any) and all mutable columns."""
+        cols = [
+            self.column(self.primary_key),
+            *(self.column(n) for n in self.partition_by),
+            *(self.column(n) for n in self.mutable_columns),
+        ]
         return pa.schema([c.arrow_field for c in cols])
 
 

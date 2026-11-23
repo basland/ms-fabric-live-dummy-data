@@ -34,14 +34,15 @@ def test_headroom_does_not_shift_regular_ids():
 
 
 def test_formats():
-    assert ids.customer_number(3, 12345) == ["C3012345"]
+    assert ids.customer_number(3, 12345) == ["C3-0012345"]
+    assert ids.guest_customer_number(3) == "C3-GUEST"
     assert ids.document_number("SO", "DE", 2026, [1234]) == ["SO-DE-26-0001234"]
-    assert ids.invoice_number("DE", 2026, [123]) == ["INV-DE-2026-000123"]
-    assert ids.receipt_number("DE014", 3, dt.date(2026, 10, 5), 187) == "DE014-03-20261005-0187"
+    assert ids.invoice_number("DE", 2026, [123]) == ["INV-DE-2026-0000123"]
+    assert ids.receipt_number("DE014", 3, dt.date(2026, 10, 5), 187) == "DE014-03-20261005-00187"
     assert ids.store_code("DE", 14) == "DE014" and ids.dc_code("DE") == "DE900"
     assert ids.supplier_number(42) == ["S00042"]
-    assert ids.crm_account_number(123) == ["ACC-000123"]
-    assert ids.quote_number(2026, 1234) == ["QUO-26-001234"]
+    assert ids.crm_account_number(3, 123) == ["ACC-DE-0000123"]
+    assert ids.quote_number(3, 2026 * ids.QUOTE_YEAR + 1234) == ["QUO-DE-26-001234"]
 
 
 def test_gapless_invoice_series():
@@ -51,7 +52,7 @@ def test_gapless_invoice_series():
         nums += ids.invoice_number("NL", 2026, c.take("inv:NL:2026", n))
     seqs = [int(x.rsplit("-", 1)[1]) for x in nums]
     assert seqs == list(range(1, 10))
-    assert ids.invoice_number("NL", 2027, c.take("inv:NL:2027", 1)) == ["INV-NL-2027-000001"]
+    assert ids.invoice_number("NL", 2027, c.take("inv:NL:2027", 1)) == ["INV-NL-2027-0000001"]
 
 
 def test_skus_unique_seven_digits():

@@ -108,6 +108,57 @@ jobs:
       - run: python -m pip install -c ci/fabric-runtime-2.0-constraints.txt -e ".[dev,spark]"
       - run: pytest -m spark
 
+  determinism:
+    # Same seed, same tables on every platform and library version: generate a small world on three
+    # CPU/OS combinations plus the library versions of the Fabric Python 3.12 notebook kernel, and
+    # compare the fingerprints. Also uploads the platform's golden fingerprints.
+    name: determinism (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: ubuntu-latest, os: ubuntu-latest, python: "3.13", pins: ""}
+          - {label: ubuntu-24.04-arm, os: ubuntu-24.04-arm, python: "3.13", pins: ""}
+          - {label: macos-14, os: macos-14, python: "3.13", pins: ""}
+          # Fabric Python notebook, kernel python3.12 (measured 2026-11)
+          - {label: fabric-python312, os: ubuntu-latest, python: "3.12", pins: "numpy==1.26.4 pyarrow==22.0.0 deltalake==1.5.0"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev]" ${{ matrix.pins }}
+      - name: Generate and fingerprint a small world
+        run: |
+          brick-and-batch run --target "$RUNNER_TEMP/lh" --world mini --seed 42 --scale 0.3 \
+            --start 2025-12-01 --until 2026-01-15 --dirty-rate 0.05
+          python -m brick_and_batch.tools.fingerprint "$RUNNER_TEMP/lh" > "fingerprints-${{ matrix.label }}.txt"
+      - name: Record golden fingerprints for this platform
+        run: UPDATE_GOLDEN=1 pytest tests/integration/test_golden.py -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fingerprints-${{ matrix.label }}
+          path: |
+            fingerprints-${{ matrix.label }}.txt
+            tests/data/golden_fingerprints.json
+
+  determinism-compare:
+    needs: determinism
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fingerprints-*
+          merge-multiple: false
+      - name: Fingerprints must be identical across platforms
+        run: |
+          ls -R
+          first=$(ls */fingerprints-*.txt | head -1)
+          for f in */fingerprints-*.txt; do
+            if ! diff -u "$first" "$f"; then echo "::error::$f differs from $first"; exit 1; fi
+          done
+
   slow:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

@@ -16,8 +16,8 @@ extrapolations of these numbers.
 
 | Tier | Scale factor | Store receipts / year | Receipt lines / year | Order lines / year | Rows / year, all tables | Status |
 |------|-------------:|----------------------:|---------------------:|-------------------:|------------------------:|--------|
-| Workshop | 1 | 0.9 M | 2.5 M | 0.5 M | ~29 M | measured: one year in 143 s locally |
-| Team | 10 | 9 M | 25 M | 5 M | ~170 M | measured: 90 days in 117 s |
+| Workshop | 1 | 0.9 M | 2.5 M | 0.5 M | ~29 M | measured: one year in 86 s locally |
+| Team | 10 | 9 M | 25 M | 5 M | ~160 M | measured: three years in 13 min |
 | Load test | 100 | 89 M | 246 M | 48 M | ~1.6 B | extrapolated |
 | Large | 1,000 | 0.9 B | 2.5 B | 0.5 B | ~16 B | extrapolated |
 | XL | 10,000 | 8.9 B | 25 B | 4.8 B | ~160 B | extrapolated |
@@ -39,9 +39,10 @@ notebook). That works well up to scale factor 100 and probably 1,000 on a large 
 - **One day must fit in memory.** At scale factor 10,000 a single day already has ~68 M receipt
   lines, and at 200,000 ~1.35 B. Every column of every in-flight table is held in memory as numpy
   arrays.
-- **The customer base scales linearly.** It is ~27,000 customers at scale factor 1, so it would
-  reach ~1 billion customers at 40,000 and ~5 billion at 200,000. That is more people than live in
-  the eight countries. The state snapshot, which holds per-customer counters, grows with it.
+- **The customer base is capped.** It is ~27,000 customers at scale factor 1 and would grow
+  linearly, but each company's base is capped at a fifth of its country's population (Germany
+  16.9 M, all eight companies 38 M), and growth slows from half the cap on. The cap is reached
+  around scale factor 2,000 in Germany; above it, more traffic means more visits per customer.
 - **Writing is too slow.** Throughput is ~200,000 rows per second locally, so ~3 trillion rows a
   year would take months of runtime on one node.
 - **MERGE needs partitioning.** At these volumes the patched tables need partitioning, which is
@@ -50,9 +51,10 @@ notebook). That works well up to scale factor 100 and probably 1,000 on a large 
 The parameter accepts these values so that the tiers have a fixed meaning. Runs above 1,000 print
 a warning. Reaching the XXL tiers needs a future version of the engine with:
 
-1. **Partitioned generation** per company and store (the keyed random streams already allow this
-   without changing the data): one task per partition and day, executed in parallel, for example
-   with Spark or many notebook sessions.
+1. **Partitioned generation** per company and store: one task per partition and day, executed in
+   parallel, for example with Spark or many notebook sessions. The random streams and id counters
+   are not yet keyed per company and store; that is a one-off data change planned before the first
+   release.
 2. **A capped customer base** that grows sublinearly above scale factor 1,000, while visit
    frequency grows instead.
 3. **Partitioned tables** (`company_id`, business month) for the large fact tables, with appends

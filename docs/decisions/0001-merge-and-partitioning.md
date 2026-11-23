@@ -1,6 +1,6 @@
 # 0001 — MERGE strategy and partitioning
 
-Status: accepted (local benchmarks); to be confirmed on Fabric F2 (M2.6 / M9.1).
+Status: superseded by [0002](0002-month-partitions.md).
 
 ## Context
 

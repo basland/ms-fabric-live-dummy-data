@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
-from functools import cache
 
 import numpy as np
 
@@ -49,9 +48,7 @@ class Promotion:
     products: np.ndarray
 
 
-@cache
-def _month_promotions(world_id: int, seed: int, company: int, year: int, month: int) -> tuple[Promotion, ...]:
-    world = _WORLDS[world_id]
+def _month_promotions(world: World, seed: int, company: int, year: int, month: int) -> tuple[Promotion, ...]:
     cat = world.catalog
     rs = Stream(seed, "promotions", year, month, company)
     k = int(rs.integers(2, 5, 1)[0])
@@ -71,9 +68,9 @@ def _month_promotions(world_id: int, seed: int, company: int, year: int, month: 
     cum = np.cumsum(weights)
     for i in range(k):
         n = int(sizes[i])
-        picks = np.unique(
-            np.minimum(np.searchsorted(cum, rs.uniform(n * 2) * cum[-1], side="right"), cat.size - 1)
-        )[:n]
+        drawn = np.minimum(np.searchsorted(cum, rs.uniform(n * 2) * cum[-1], side="right"), cat.size - 1)
+        _, first_at = np.unique(drawn, return_index=True)
+        picks = drawn[np.sort(first_at)][:n]  # the first n distinct products in the order drawn
         seq = (year * 12 + month) * 10 + i + 1
         start = first + int(starts[i])
         out.append(
@@ -91,12 +88,13 @@ def _month_promotions(world_id: int, seed: int, company: int, year: int, month: 
     return tuple(out)
 
 
-_WORLDS: dict[int, World] = {}
-
-
 def month_promotions(world: World, company: int, year: int, month: int) -> tuple[Promotion, ...]:
-    _WORLDS[id(world)] = world
-    return _month_promotions(id(world), world.seed, company, year, month)
+    """The promotions of a company and month (cached on the world, so it goes away with it)."""
+    cache = world.__dict__.setdefault("_promotions", {})
+    key = (company, year, month)
+    if key not in cache:
+        cache[key] = _month_promotions(world, world.seed, company, year, month)
+    return cache[key]
 
 
 CANCEL_SHARE = 0.02
@@ -140,9 +138,11 @@ def daily(ctx: Context) -> None:
     elif day.day == 10:
         nxt = (day.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
         months.append((nxt.year, nxt.month))
+    first_day = "promotions_through" not in ctx.state.meta
     for y, m in months:
-        created = dt.date(y, m, 1) - dt.timedelta(days=21)
-        created_day = min(created.toordinal(), ctx.ordinal)
+        # entered on the day they are emitted; on the first day the running ones were entered earlier
+        entered = (dt.date(y, m, 1) - dt.timedelta(days=1)).replace(day=10)
+        created_day = min(entered.toordinal(), ctx.ordinal) if first_day else ctx.ordinal
         for company in range(1, 9):
             promos = month_promotions(ctx.world, company, y, m)
             if not promos:

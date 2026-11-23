@@ -9,6 +9,7 @@ regular rows are identical at any dirty-data rate.
 from __future__ import annotations
 
 import datetime as dt
+import math
 from collections.abc import Iterable
 from typing import Any
 
@@ -55,7 +56,10 @@ class Counters:
 
 
 def allocate_ids(counters: Counters, table: str, company_index: int, n: int) -> np.ndarray:
-    return make_id(company_index, counters.take(f"id:{table}:{company_index}", n))
+    seq = counters.take(f"id:{table}:{company_index}", n)
+    if seq.size and seq[-1] >= HEADROOM_START:
+        raise OverflowError(f"id range of {table} for company {company_index} is exhausted")
+    return make_id(company_index, seq)
 
 
 def allocate_ids_by_company(counters: Counters, table: str, company_indexes: np.ndarray) -> np.ndarray:
@@ -68,8 +72,23 @@ def allocate_ids_by_company(counters: Counters, table: str, company_indexes: np.
     return out
 
 
+def rank_in_group(groups: Any) -> np.ndarray:
+    """0-based position of each row among the rows of its group, in row order.
+
+    Used instead of a global row position wherever a value must not depend on other companies."""
+    groups = np.asarray(groups)
+    order = np.argsort(groups, kind="stable")
+    g = groups[order]
+    starts = np.r_[0, np.nonzero(g[1:] != g[:-1])[0] + 1] if g.size else np.zeros(0, np.int64)
+    rank = np.empty(groups.size, np.int64)
+    rank[order] = np.arange(groups.size) - np.repeat(starts, np.diff(np.r_[starts, groups.size]))
+    return rank
+
+
 def allocate_headroom_ids(counters: Counters, table: str, company_index: int, n: int) -> np.ndarray:
     seq = counters.take(f"dup:{table}:{company_index}", n)
+    if seq.size and seq[-1] >= ID_BLOCK - HEADROOM_START:
+        raise OverflowError(f"duplicate id range of {table} for company {company_index} is exhausted")
     return make_id(company_index, HEADROOM_START + seq)
 
 
@@ -77,7 +96,18 @@ def allocate_headroom_ids(counters: Counters, table: str, company_index: int, n:
 
 
 def customer_number(company_index: Any, seq: Any) -> list[str]:
-    return [f"C{int(c)}{int(s):06d}" for c, s in np.broadcast(company_index, seq)]
+    """``C3-0012345``: company index and a 7-digit sequence (ten million customers per company)."""
+    return [f"C{int(c)}-{int(s):07d}" for c, s in np.broadcast(company_index, seq)]
+
+
+def guest_customer_number(company_index: int) -> str:
+    """The one-time customer of a company (outside the numbered range)."""
+    return f"C{int(company_index)}-GUEST"
+
+
+def duplicate_customer_number(company_index: Any, seq: Any) -> list[str]:
+    """Numbers of duplicate customers made by the dirty-data step (outside the numbered range)."""
+    return [f"C{int(c)}-D{int(s):07d}" for c, s in np.broadcast(company_index, seq)]
 
 
 def document_number(prefix: str, country: str, year: int, seq: Iterable[int], width: int = 7) -> list[str]:
@@ -86,24 +116,24 @@ def document_number(prefix: str, country: str, year: int, seq: Iterable[int], wi
 
 
 def invoice_number(country: str, year: int, seq: Iterable[int]) -> list[str]:
-    """Gapless ``INV-DE-2026-000123`` numbers (per company and year)."""
-    return [f"INV-{country}-{year:04d}-{int(s):06d}" for s in seq]
+    """Gapless ``INV-DE-2026-0000123`` numbers (per company and year)."""
+    return [f"INV-{country}-{year:04d}-{int(s):07d}" for s in seq]
 
 
 def credit_note_number(country: str, year: int, seq: Iterable[int]) -> list[str]:
-    return [f"CN-{country}-{year:04d}-{int(s):06d}" for s in seq]
+    return [f"CN-{country}-{year:04d}-{int(s):07d}" for s in seq]
 
 
 def receipt_number(store_code: str, register: int, day: dt.date, seq: int) -> str:
-    """``DE014-03-20261005-0187``."""
-    return f"{store_code}-{register:02d}-{day:%Y%m%d}-{seq:04d}"
+    """``DE014-03-20261005-00187``."""
+    return f"{store_code}-{register:02d}-{day:%Y%m%d}-{seq:05d}"
 
 
 def receipt_numbers(
     store_codes: np.ndarray, registers: np.ndarray, day: dt.date, seqs: np.ndarray
 ) -> list[str]:
     d = f"{day:%Y%m%d}"
-    return [f"{s}-{int(r):02d}-{d}-{int(q):04d}" for s, r, q in zip(store_codes, registers, seqs)]
+    return [f"{s}-{int(r):02d}-{d}-{int(q):05d}" for s, r, q in zip(store_codes, registers, seqs)]
 
 
 def store_code(country: str, number: int) -> str:
@@ -118,27 +148,60 @@ def supplier_number(seq: Any) -> list[str]:
     return [f"S{int(s):05d}" for s in np.atleast_1d(seq)]
 
 
-def crm_account_number(seq: Any) -> list[str]:
-    return [f"ACC-{int(s):06d}" for s in np.atleast_1d(seq)]
+QUOTE_YEAR = 10**7  # quote numbers are stored as year * QUOTE_YEAR + sequence
 
 
-def quote_number(year: int, seq: Any) -> list[str]:
-    return [f"QUO-{year % 100:02d}-{int(s):06d}" for s in np.atleast_1d(seq)]
+def crm_account_number(company_index: Any, seq: Any) -> list[str]:
+    """``ACC-DE-0000123`` (per company)."""
+    return [f"ACC-{COMPANY_CODES[int(c)]}-{int(s):07d}" for c, s in np.broadcast(company_index, seq)]
+
+
+def quote_number(company_index: Any, stored: Any) -> list[str]:
+    """``QUO-DE-26-000123``: company, year of the first quote and sequence (revisions share it)."""
+    return [
+        f"QUO-{COMPANY_CODES[int(c)]}-{int(q) // QUOTE_YEAR % 100:02d}-{int(q) % QUOTE_YEAR:06d}"
+        for c, q in np.broadcast(company_index, stored)
+    ]
 
 
 # -- SKUs ---------------------------------------------------------------------------------------
 
 _SKU_SPACE = 9_000_000  # 7-digit numbers 1000000..9999999
+NAME_KEY_OFFSET = 5 * 10**10  # name keys of CRM prospects: lead id + offset (never a customer's)
+
+
+def keyed_permutation(seed: int, name: str, x: Any, space: int) -> np.ndarray:
+    """A keyed bijection of 0..space-1 (affine with a multiplier coprime to ``space``): distinct
+    inputs give distinct outputs, so business keys made this way never collide."""
+    x = np.asarray(x, dtype=np.int64)
+    if x.size and (x.min() < 0 or x.max() >= space):
+        raise ValueError(f"{name}: input outside 0..{space - 1}")
+    a = int(keyed_u64(seed, f"{name}.multiplier")[0]) % space | 1
+    while math.gcd(a, space) != 1:
+        a += 2
+    b = int(keyed_u64(seed, f"{name}.offset")[0]) % space
+    return ((x.astype(object) * a + b) % space).astype(np.int64)  # Python ints: no overflow
+
+
+def person_number(keys: Any, space: int) -> np.ndarray:
+    """A dense index of a customer or prospect name key for :func:`keyed_permutation`: customers
+    map to their sequence number, prospects (``NAME_KEY_OFFSET``) to the upper half of ``space``."""
+    seq = np.asarray(keys, dtype=np.int64) % ID_BLOCK
+    half = space // 2
+    out = np.where(seq >= NAME_KEY_OFFSET, half + (seq - NAME_KEY_OFFSET), seq)
+    if out.size and (np.where(seq >= NAME_KEY_OFFSET, out - half, out).max() >= half):
+        raise ValueError("too many customers for the number format")
+    return out
 
 
 def sku_numbers(seed: int, index: Any) -> np.ndarray:
     """7-digit SKUs via a keyed affine permutation of the product index (bijective)."""
     idx = np.asarray(index, dtype=np.int64)
-    a = int(keyed_u64(seed, "sku.multiplier")[0] % _SKU_SPACE)
+    a = int(keyed_u64(seed, "sku.multiplier")[0]) % _SKU_SPACE
     # make a coprime to 9,000,000 = 2^6 * 3^2 * 5^6
     while a % 2 == 0 or a % 3 == 0 or a % 5 == 0 or a < 1000:
         a += 1
-    b = int(keyed_u64(seed, "sku.offset")[0] % _SKU_SPACE)
+    b = int(keyed_u64(seed, "sku.offset")[0]) % _SKU_SPACE
     return 1_000_000 + (idx * a + b) % _SKU_SPACE
 
 

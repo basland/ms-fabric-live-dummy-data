@@ -58,6 +58,7 @@ erDiagram
         string currency_code
         decimal128_18_2 total_amount
         string status
+        int32 partition_month
     }
     erp_purchase_order_line {
         int64 purchase_order_line_id PK
@@ -72,6 +73,7 @@ erDiagram
         decimal128_18_3 quantity_received
         decimal128_18_3 quantity_cancelled
         string status
+        int32 partition_month
     }
     erp_goods_receipt {
         int64 goods_receipt_id PK
@@ -80,6 +82,7 @@ erDiagram
         int64 warehouse_id FK
         int64 supplier_id FK
         date32 receipt_date
+        int32 partition_month
     }
     erp_goods_receipt_line {
         int64 goods_receipt_line_id PK
@@ -87,6 +90,7 @@ erDiagram
         int64 purchase_order_line_id FK
         int64 product_id FK
         decimal128_18_3 quantity
+        int32 partition_month
     }
     erp_supplier_invoice {
         int64 supplier_invoice_id PK
@@ -102,6 +106,7 @@ erDiagram
         decimal128_18_2 total_amount
         decimal128_18_2 open_amount
         string payment_status
+        int32 partition_month
     }
     erp_supplier_invoice_line {
         int64 supplier_invoice_line_id PK
@@ -112,6 +117,7 @@ erDiagram
         decimal128_18_4 unit_price
         decimal128_18_2 line_amount
         decimal128_9_4 vat_rate
+        int32 partition_month
     }
     erp_supplier_payment {
         int64 supplier_payment_id PK
@@ -124,6 +130,7 @@ erDiagram
         decimal128_18_2 amount
         decimal128_18_6 exchange_rate
         decimal128_18_2 amount_company_currency
+        int32 partition_month
     }
     erp_product ||--o{ erp_product_supplier : "product_id"
     erp_supplier ||--o{ erp_product_supplier : "supplier_id"

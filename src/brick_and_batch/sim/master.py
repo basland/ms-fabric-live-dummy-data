@@ -178,6 +178,14 @@ def _warehouses(ctx: Context) -> None:
     if not m.size:
         return
     ts = office_time(ctx.seed, "warehouse.created", created[m], net.warehouse_id[m])
+    # a closure announced before the row is emitted (history start after the announcement) is
+    # already in the row, with the announcement as its last change
+    announce = closure_announced(net)[m]
+    known = announce <= ctx.ordinal
+    closure_ts = (
+        office_time(ctx.seed, "warehouse.closure", np.where(known, announce, created[m]), net.warehouse_id[m])
+        + US_PER_SECOND
+    )
     ctx.out.add_rows(
         "erp.warehouse",
         {
@@ -194,8 +202,9 @@ def _warehouses(ctx: Context) -> None:
             "opened_on": net.opened[m],
             "sales_area_m2": Masked(net.sales_area[m], net.is_dc[m]),
             "register_count": Masked(net.registers[m], net.is_dc[m]),
+            "closed_on": Masked(net.closed[m], ~known),
             "created_on": ts,
-            "modified_on": ts,
+            "modified_on": np.where(known, np.maximum(ts, closure_ts), ts),
         },
     )
 
@@ -226,11 +235,23 @@ def emit_lifecycle(ctx: Context) -> None:
         )
 
 
+CLOSURE_NOTICE_DAYS = 56
+
+
+def closure_announced(net) -> np.ndarray:
+    """Day each closure is announced (eight weeks ahead; far future for stores that stay open)."""
+    return net.closed - CLOSURE_NOTICE_DAYS
+
+
 def emit_closures(ctx: Context) -> None:
-    """Closing date becomes known when the closure is announced (eight weeks ahead)."""
+    """Closing date becomes known when the closure is announced (eight weeks ahead).
+
+    Warehouses emitted on or after the announcement carry the closing date in their row."""
     net = ctx.world.network
-    announce = net.closed - 56
-    m = np.nonzero(announce == ctx.ordinal)[0]
+    announce = closure_announced(net)
+    start = ctx.world.config.history_start_date.toordinal()
+    emitted_before = np.maximum(net.created, start) < ctx.ordinal
+    m = np.nonzero((announce == ctx.ordinal) & emitted_before)[0]
     if not m.size:
         return
     ts = office_time(ctx.seed, "warehouse.closure", np.full(m.size, ctx.ordinal), net.warehouse_id[m])

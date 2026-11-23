@@ -30,7 +30,7 @@ def test_account_sync_and_links(mini_lakehouse):
             assert 0 < lag <= 4
     guids = [a["account_guid"] for a in accounts]
     assert len(set(guids)) == len(guids)
-    assert all(re.match(r"^ACC-\d{6}$", a["account_number"]) for a in accounts)
+    assert all(re.match(r"^ACC-[A-Z]{2}-\d{7}$", a["account_number"]) for a in accounts)
 
 
 def test_leads_and_opportunities(mini_lakehouse):

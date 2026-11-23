@@ -48,6 +48,11 @@ def test_golden_fingerprints(tmp_path):
         pytest.skip("golden fingerprints updated")
     expected = golden.get(key, {}).get(PLATFORM)
     if expected is None:
+        if os.environ.get("REQUIRE_GOLDEN"):
+            pytest.fail(
+                f"no golden fingerprints for {key} on {PLATFORM}: record them with UPDATE_GOLDEN=1 on this "
+                "platform (the CI job 'determinism' uploads them as an artifact)"
+            )
         pytest.skip(f"no golden fingerprints for {key} on {PLATFORM}")
     changed = sorted(k for k in set(fp) | set(expected) if fp.get(k) != expected.get(k))
     assert not changed, (

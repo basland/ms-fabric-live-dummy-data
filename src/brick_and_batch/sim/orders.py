@@ -7,8 +7,8 @@
 * Fulfilment: the DC picks on the next working day (Monday-Saturday) in order sequence; when
   stock is short the remainder waits on backorder (private orders up to 7 days, business up to
   30, then the remainder is cancelled). 2% of orders are cancelled before picking.
-* Home deliveries arrive 1-3 working days after shipping; pickup orders reach the store the next
-  day and are collected 0-5 days later.
+* Home deliveries arrive 1-3 working days after shipping; pickup orders reach the store on its next
+  opening day and are collected 0-5 days later, always on a day the store is open.
 * Returns: ~6% of private and ~2% of business orders send something back 2-14 days after
   delivery; the goods reach the DC 3-7 days later (10% scrapped) and are credited.
 """
@@ -20,7 +20,7 @@ import datetime as dt
 import numpy as np
 
 from brick_and_batch.core.clock import US_PER_SECOND, local_instant
-from brick_and_batch.core.ids import allocate_ids_by_company, document_number, make_id
+from brick_and_batch.core.ids import allocate_ids_by_company, document_number, guest_customer_number, make_id
 from brick_and_batch.core.money import line_amount, percent_of, vat_from_gross
 from brick_and_batch.core.rng import keyed_int, keyed_u64, keyed_unit
 from brick_and_batch.sim import billing
@@ -32,11 +32,10 @@ from brick_and_batch.sim.master import company_id
 from brick_and_batch.sim.pos import _quantities
 from brick_and_batch.sim.prices import current_prices
 from brick_and_batch.sim.promotions import active_discounts
-from brick_and_batch.sim.purchasing import index_of
 from brick_and_batch.sim.reference import vat_units
-from brick_and_batch.sim.replenishment import dc_slot_by_company, next_dc_day
+from brick_and_batch.sim.replenishment import dc_slot_by_company, next_dc_day, next_store_day
 from brick_and_batch.world.geo import COUNTRIES, COUNTRY_CODES
-from brick_and_batch.world.world import season_factors, traffic_season
+from brick_and_batch.world.world import TRAFFIC_WEEKDAY, season_factors, traffic_season
 
 ORDERS_PER_DAY = 360.0
 GUEST, PRIVATE, BUSINESS = 0, 1, 2
@@ -78,7 +77,17 @@ _HOUR_W = np.array(
         1.5,
     ]
 )
-_WEEKDAY = [1.25, 1.1, 1.05, 1.0, 0.95, 0.75, 0.9]
+_WEEKDAY = [1.25, 1.1, 1.05, 1.0, 0.95, 0.75, 0.9]  # webshop weekday profile, Monday first
+
+
+def month_factor(day: dt.date) -> float:
+    """The monthly season factor of store traffic, without the store weekday profile."""
+    return traffic_season(day) / TRAFFIC_WEEKDAY[day.weekday()]
+
+
+def order_rate(day: dt.date) -> float:
+    """Webshop order rate relative to the yearly average: monthly season times webshop weekday."""
+    return month_factor(day) * _WEEKDAY[day.weekday()]
 
 
 def guest_customer_id(company: int) -> int:
@@ -106,7 +115,9 @@ def _init(ctx: Context) -> None:
             "pick_day": z32,
             "deadline": z32,
             "line_no": z32,
-            "invoice": z,
+            "invoice": z,  # the line's latest invoice
+            "inv_qty": z,  # the quantity on that invoice
+            "hpos": z,  # position of the line's order in HDRS, kept up to date by the clean-up
         },
     )
     ctx.state.set_group(
@@ -121,9 +132,15 @@ def _init(ctx: Context) -> None:
             "day": z32,
             "cancel_day": z32,
             "return_planned": zb,
+            "open": z,  # open quantity of all lines
+            "shipped": z,  # shipped quantity of all lines, also after shipped lines are dropped
+            "last_deliver": z32,  # latest delivery (or collection) day of the order's shipments
+            "modified": z,  # modified_on of the order's latest patch
         },
     )
-    ctx.state.set_group(SHIPS, {"id": z, "order": z, "deliver_day": z32, "pickup": zb, "ready_day": z32})
+    ctx.state.set_group(
+        SHIPS, {"id": z, "order": z, "hpos": z, "deliver_day": z32, "pickup": zb, "ready_day": z32}
+    )
     ctx.state.set_group(
         RETURNS,
         {
@@ -154,7 +171,7 @@ def emit_guest_customers(ctx: Context) -> None:
         "erp.customer",
         {
             "customer_id": ids,
-            "customer_number": [f"C{c}999999" for c in range(1, 9)],
+            "customer_number": [guest_customer_number(c) for c in range(1, 9)],
             "company_id": company_id(np.arange(1, 9)),
             "customer_type": "PRIVATE",
             "last_name": [f"One-time customer {c}" for c in COUNTRY_CODES],
@@ -186,15 +203,15 @@ def intake(ctx: Context) -> None:
     world, day, d = ctx.world, ctx.day, ctx.ordinal
     net, _cat = world.network, world.catalog
     g = ctx.state.group(cust.GROUP)
-    rs = ctx.stream("orders")
     dc_of = dc_slot_by_company(world)
     out_rows = []
     for company in range(1, 9):
+        rs = ctx.stream("orders", company)  # one stream per company
         stores = np.nonzero((net.company == company) & ~net.is_dc & net.open_mask(d))[0]
         if not stores.size or company not in dc_of:
             continue
         share = net.traffic[stores].sum() / 60.0
-        lam = ORDERS_PER_DAY * ctx.scale * share * traffic_season(day) / 1.0 * _WEEKDAY[day.weekday()] / 1.0
+        lam = ORDERS_PER_DAY * ctx.scale * share * order_rate(day)
         n = int(rs.poisson(lam, 1)[0])
         if n == 0:
             continue
@@ -267,7 +284,7 @@ def _create_orders(
     world, day, d = ctx.world, ctx.day, ctx.ordinal
     cat = world.catalog
     g = ctx.state.group(cust.GROUP)
-    rs = ctx.stream("orders.lines", company)
+    rs = ctx.stream("orders.lines.project" if project is not None else "orders.lines", company)
     n = order_ids.size
     order = np.argsort(secs, kind="stable")
     kind, cidx, customer, invoice, pickup, pickup_store, secs = (
@@ -297,7 +314,7 @@ def _create_orders(
         ),
         cat.size - 1,
     )
-    qty = _quantities(rs, np.array(cat.uom)[prod], lb)
+    qty = _quantities(rs, cat.uom_array[prod], lb)
     price = current_prices(ctx.state, company)[prod] * 100
     country = COUNTRY_CODES[company - 1]
     vat_rate = np.where(cat.reduced_vat[prod], vat_units(country, True, d), vat_units(country, False, d))
@@ -317,13 +334,14 @@ def _create_orders(
     house = [None] * n
     postal = [None] * n
     city = [None] * n
-    has_c = np.nonzero(cidx >= 0)[0]
+    has_c = (
+        np.nonzero((cidx >= 0) & ~np.asarray(pickup, bool))[0] if project is None else np.zeros(0, np.int64)
+    )
     if has_c.size:
-        rendered = cust.render(world, g, cidx[has_c])
+        rendered = cust.render_addresses(world, g, cidx[has_c])
         for j, i in enumerate(has_c):
-            if not pickup[i]:
-                street[i], house[i] = rendered["street"][j], rendered["house_number"][j]
-                postal[i], city[i] = rendered["postal_code"][j], rendered["city"][j]
+            street[i], house[i] = rendered["street"][j], rendered["house_number"][j]
+            postal[i], city[i] = rendered["postal_code"][j], rendered["city"][j]
     refs = _references(ctx.seed, order_ids, business, street)
     address_id = np.zeros(n, np.int64)
     if project is not None:
@@ -392,6 +410,8 @@ def _create_orders(
         cancel, d + (secs < 12 * 3600).astype(np.int32) * 0, 0
     )  # cancelled the same evening
     deadline = pick + np.array([BACKORDER_DAYS[int(k)] for k in kind])[o_of]
+    h0 = ctx.state.group(HDRS)["id"].size
+    l0 = ctx.state.group(LINES)["id"].size
     ctx.state.append_rows(
         HDRS,
         {
@@ -404,6 +424,10 @@ def _create_orders(
             "day": np.full(n, d, np.int32),
             "cancel_day": cancel_day.astype(np.int32),
             "return_planned": np.zeros(n, bool),
+            "open": np.bincount(o_of, weights=qty, minlength=n).astype(np.int64),
+            "shipped": np.zeros(n, np.int64),
+            "last_deliver": np.zeros(n, np.int32),
+            "modified": ordered_at,
         },
     )
     ctx.state.append_rows(
@@ -424,12 +448,16 @@ def _create_orders(
             "deadline": deadline.astype(np.int32),
             "line_no": line_no,
             "invoice": np.zeros(total, np.int64),
+            "inv_qty": np.zeros(total, np.int64),
+            "hpos": h0 + o_of,
         },
     )
     _add_backorder(ctx, inv.keys(np.full(total, dc), prod), qty)
     # cancellations before picking (same evening)
     if cancel.any():
-        _cancel_orders(ctx, order_ids[cancel], ordered_at[cancel] + 1800 * US_PER_SECOND)
+        cancelled_lines = l0 + np.nonzero(cancel[o_of])[0]
+        ts = ordered_at[cancel] + 1800 * US_PER_SECOND
+        _cancel_orders(ctx, h0 + np.nonzero(cancel)[0], cancelled_lines, ts)
 
 
 def _references(seed: int, ids: np.ndarray, business: np.ndarray, street: list) -> list:
@@ -462,15 +490,18 @@ def _add_backorder(ctx: Context, keys: np.ndarray, qty: np.ndarray) -> None:
     np.add.at(g["backorder"], idx[ok], qty[ok])
 
 
-def _cancel_orders(ctx: Context, order_ids: np.ndarray, ts: np.ndarray) -> None:
-    lines = ctx.state.group(LINES)
-    m = np.isin(lines["order"], order_ids)
-    if m.any():
-        _add_backorder(ctx, lines["key"][m], -lines["open"][m])
-        lines["cancelled"][m] += lines["open"][m]
-        lines["open"][m] = 0
-        lt = ts[index_of(order_ids, lines["order"][m])]
-        _line_patch(ctx, np.nonzero(m)[0], lt)
+def _cancel_orders(ctx: Context, hpos: np.ndarray, line_idx: np.ndarray, ts: np.ndarray) -> None:
+    """Cancel whole orders (header positions ``hpos``, ascending) with all their lines ``line_idx``."""
+    lines, hdr = ctx.state.group(LINES), ctx.state.group(HDRS)
+    if line_idx.size:
+        _add_backorder(ctx, lines["key"][line_idx], -lines["open"][line_idx])
+        lines["cancelled"][line_idx] += lines["open"][line_idx]
+        lines["open"][line_idx] = 0
+        lt = ts[np.searchsorted(hpos, lines["hpos"][line_idx])]
+        _line_patch(ctx, line_idx, lt)
+    hdr["open"][hpos] = 0
+    hdr["modified"][hpos] = ts
+    order_ids = hdr["id"][hpos]
     ctx.out.add_patches(
         "erp.sales_order",
         {
@@ -499,7 +530,7 @@ def _line_patch(ctx: Context, idx: np.ndarray, ts: np.ndarray) -> None:
             np.where(
                 shipped > 0,
                 "PARTIALLY_SHIPPED",
-                np.where(lines["pick_day"][idx] < ctx.ordinal, "BACKORDER", "OPEN"),
+                np.where(lines["pick_day"][idx] <= ctx.ordinal, "BACKORDER", "OPEN"),
             ),
         ),
     )
@@ -520,55 +551,84 @@ def _line_patch(ctx: Context, idx: np.ndarray, ts: np.ndarray) -> None:
 
 
 def fulfil(ctx: Context) -> None:
-    """Morning: pick and ship due lines in order sequence; cancel expired backorders."""
+    """The DC day in time order: expired backorders are cancelled in the morning, deliveries and
+    collections happen during the day, due lines are picked and shipped in the afternoon."""
     _init(ctx)
-    world, d = ctx.world, ctx.ordinal
-    net, _cat = world.network, world.catalog
-    lines, _hdr = ctx.state.group(LINES), ctx.state.group(HDRS)
-    if not lines["id"].size:
+    if not ctx.state.group(LINES)["id"].size:
         return
+    _expire_backorders(ctx)
+    _deliveries(ctx)
+    _pick(ctx)
+    _cleanup(ctx)
+
+
+def _expire_backorders(ctx: Context) -> None:
+    """08:00: cancel the open remainder of lines past their backorder deadline."""
+    d = ctx.ordinal
+    lines, hdr = ctx.state.group(LINES), ctx.state.group(HDRS)
+    expired = np.nonzero((lines["open"] > 0) & (lines["deadline"] <= d))[0]
+    if not expired.size:
+        return
+    _add_backorder(ctx, lines["key"][expired], -lines["open"][expired])
+    np.subtract.at(hdr["open"], lines["hpos"][expired], lines["open"][expired])
+    lines["cancelled"][expired] += lines["open"][expired]
+    lines["open"][expired] = 0
+    _line_patch(ctx, expired, local_instant(np.full(expired.size, d), np.full(expired.size, 8 * 3600)))
+    _order_status(
+        ctx,
+        np.unique(lines["hpos"][expired]),
+        local_instant(np.full(1, d), np.full(1, 8 * 3600 + 60))[0],
+    )
+
+
+def _pick(ctx: Context) -> None:
+    """Afternoon: allocate due lines in line sequence per DC product and ship what was allocated.
+
+    Lines that get nothing on their pick day go on backorder; they are retried every DC day until
+    their deadline."""
+    world, d = ctx.world, ctx.ordinal
+    net = world.network
+    lines = ctx.state.group(LINES)
     due = np.nonzero((lines["open"] > 0) & (lines["pick_day"] <= d))[0]
     if due.size:
-        # only on DC working days of the order's country
-        slots = inv.slot_of(lines["key"][due])
-        working = np.array([next_dc_day(net.country[int(s)], d - 1) == d for s in slots])
-        due = due[working]
-    if due.size:
-        g = inv.group(ctx)
-        idx = inv.lookup(ctx, lines["key"][due])
-        o = np.lexsort((lines["id"][due], idx))
-        alloc = np.zeros(due.size, np.int64)
-        s_idx, s_due = idx[o], due[o]
-        req = lines["open"][s_due]
-        valid = s_idx >= 0
-        cum = np.cumsum(np.where(valid, req, 0))
-        starts = np.r_[0, np.nonzero(np.diff(s_idx))[0] + 1]
-        base = np.repeat(cum[starts] - np.where(valid, req, 0)[starts], np.diff(np.r_[starts, s_idx.size]))
-        before = cum - req - base
-        avail = np.where(
-            valid, np.maximum(g["on_hand"][np.maximum(s_idx, 0)] - g["reserved"][np.maximum(s_idx, 0)], 0), 0
-        )
-        got = np.where(valid, np.clip(avail - before, 0, req), 0)
-        alloc[o] = got
-        shipped_lines = due[alloc > 0]
-        q = alloc[alloc > 0]
-        if shipped_lines.size:
-            _ship(ctx, shipped_lines, q)
-        # lines left open: next DC day; pick_day stays (status BACKORDER)
-    # cancel backorders past their deadline
-    expired = np.nonzero((lines["open"] > 0) & (lines["deadline"] <= d))[0]
-    if expired.size:
-        _add_backorder(ctx, lines["key"][expired], -lines["open"][expired])
-        lines["cancelled"][expired] += lines["open"][expired]
-        lines["open"][expired] = 0
-        _line_patch(ctx, expired, local_instant(np.full(expired.size, d), np.full(expired.size, 8 * 3600)))
-        _order_status(
-            ctx,
-            np.unique(lines["order"][expired]),
-            local_instant(np.full(1, d), np.full(1, 8 * 3600 + 60))[0],
-        )
-    _deliveries(ctx)
-    _cleanup(ctx)
+        # only on DC working days of the DC's country (one calendar lookup per DC)
+        dcs, which = np.unique(inv.slot_of(lines["key"][due]), return_inverse=True)
+        working = np.array([next_dc_day(net.country[int(s)], d - 1) == d for s in dcs])
+        due = due[working[which]]
+    if not due.size:
+        return
+    g = inv.group(ctx)
+    idx = inv.lookup(ctx, lines["key"][due])
+    o = np.lexsort((lines["id"][due], idx))
+    alloc = np.zeros(due.size, np.int64)
+    s_idx, s_due = idx[o], due[o]
+    req = lines["open"][s_due]
+    valid = s_idx >= 0
+    cum = np.cumsum(np.where(valid, req, 0))
+    starts = np.r_[0, np.nonzero(np.diff(s_idx))[0] + 1]
+    base = np.repeat(cum[starts] - np.where(valid, req, 0)[starts], np.diff(np.r_[starts, s_idx.size]))
+    before = cum - req - base
+    avail = np.where(
+        valid, np.maximum(g["on_hand"][np.maximum(s_idx, 0)] - g["reserved"][np.maximum(s_idx, 0)], 0), 0
+    )
+    alloc[o] = np.where(valid, np.clip(avail - before, 0, req), 0)
+    # nothing allocated on the pick day: the line goes on backorder (pick_day stays)
+    short = due[(alloc == 0) & (lines["shipped"][due] == 0) & (lines["pick_day"][due] == d)]
+    if short.size:
+        secs = 15 * 3600 + keyed_int(ctx.seed, "line.backorder.time", 0, 1800, lines["id"][short])
+        _line_patch(ctx, short, local_instant(np.full(short.size, d), secs))
+    if (alloc > 0).any():
+        _ship(ctx, due[alloc > 0], alloc[alloc > 0])
+
+
+def _document_numbers(ctx: Context, prefix: str, counter: str, company: np.ndarray, year: int) -> list[str]:
+    """Next document numbers per company, taken in row order (one counter call per company)."""
+    out = np.empty(company.size, dtype=object)
+    for c in np.unique(company):
+        m = company == c
+        seq = ctx.state.counters.take(f"{counter}:{int(c)}:{year}", int(m.sum()))
+        out[m] = document_number(prefix, COUNTRY_CODES[int(c) - 1], year, seq)
+    return out.tolist()
 
 
 def _ship(ctx: Context, line_idx: np.ndarray, qty: np.ndarray) -> None:
@@ -576,23 +636,23 @@ def _ship(ctx: Context, line_idx: np.ndarray, qty: np.ndarray) -> None:
     net, cat = world.network, world.catalog
     lines, hdr = ctx.state.group(LINES), ctx.state.group(HDRS)
     g = inv.group(ctx)
-    orders = lines["order"][line_idx]
-    u_orders, inverse = np.unique(orders, return_inverse=True)
-    hpos = index_of(hdr["id"], u_orders)
+    u_orders, first, inverse = np.unique(lines["order"][line_idx], return_index=True, return_inverse=True)
+    # one shipment per order, in time order: ids, numbers and invoices follow the clock
+    secs = keyed_int(ctx.seed, "ship.time", 15 * 3600 + 1800, 18 * 3600 + 1800, u_orders, d)
+    o = np.lexsort((u_orders, secs))
+    rank = np.empty(o.size, np.int64)
+    rank[o] = np.arange(o.size)
+    hpos = lines["hpos"][line_idx[first[o]]]
+    u_orders, secs, inverse = u_orders[o], secs[o], rank[inverse]
+    lo = np.lexsort((lines["id"][line_idx], inverse))
+    line_idx, qty, inverse = line_idx[lo], qty[lo], inverse[lo]
     company = hdr["company"][hpos]
     ship_ids = allocate_ids_by_company(ctx.state.counters, "shipment", company)
-    numbers = []
-    for c in company:
-        numbers += document_number(
-            "SH", COUNTRY_CODES[int(c) - 1], day.year, ctx.state.counters.take(f"sh:{int(c)}:{day.year}", 1)
-        )
-    ts = local_instant(
-        np.full(u_orders.size, d),
-        keyed_int(ctx.seed, "ship.time", 15 * 3600 + 1800, 18 * 3600 + 1800, ship_ids),
-    )
+    numbers = _document_numbers(ctx, "SH", "sh", company, day.year)
+    ts = local_instant(np.full(u_orders.size, d), secs)
     prods = inv.product_of(lines["key"][line_idx])
     pallet = np.zeros(u_orders.size, bool)
-    np.logical_or.at(pallet, inverse, np.isin(np.array(cat.uom)[prods], ["PAL", "M2"]))
+    np.logical_or.at(pallet, inverse, np.isin(cat.uom_array[prods], ["PAL", "M2"]))
     pickup = hdr["pickup"][hpos] > 0
     parcel = np.where(keyed_unit(ctx.seed, "ship.carrier", ship_ids) < 0.5, "POSTNORD", "EUROPARCEL")
     carrier = np.where(pickup, "OWN", np.where(pallet, "FREIGHTLINE", parcel))
@@ -636,27 +696,36 @@ def _ship(ctx: Context, line_idx: np.ndarray, qty: np.ndarray) -> None:
     np.subtract.at(g["backorder"], idx, qty)
     lines["open"][line_idx] -= qty
     lines["shipped"][line_idx] += qty
+    lines["inv_qty"][line_idx] = qty  # one invoice per shipment (raised below)
+    np.subtract.at(hdr["open"], hpos[inverse], qty)
+    np.add.at(hdr["shipped"], hpos[inverse], qty)
     _line_patch(ctx, line_idx, ts[inverse] + US_PER_SECOND)
-    # delivery schedule
+    # delivery schedule (calendar lookups once per DC country): home deliveries 1-3 working days
+    # later; pickups ready in the store on its next opening day and collected 0-5 days later, moved
+    # to the next opening day when the store is closed (pickup stores lie in the DC's country)
     work_days = keyed_int(ctx.seed, "ship.transit", 1, 4, ship_ids)
-    deliver = np.array(
-        [_add_working_days(net.country[int(s)], d, int(w)) for s, w in zip(dc_of_order, work_days)],
-        dtype=np.int32,
-    )
-    collect = d + 1 + keyed_int(ctx.seed, "ship.collect", 0, 6, ship_ids)
+    dcs, which = np.unique(dc_of_order, return_inverse=True)
+    after = np.array([[_add_working_days(net.country[int(s)], d, w) for w in range(4)] for s in dcs])
+    open_day = np.array([[next_store_day(net.country[int(s)], d + 1 + k) for k in range(6)] for s in dcs])
+    deliver = after[which, work_days]
+    ready_day = open_day[which, 0]
+    collect = open_day[which, keyed_int(ctx.seed, "ship.collect", 0, 6, ship_ids)]
+    deliver_day = np.where(pickup, collect, deliver).astype(np.int32)
+    hdr["last_deliver"][hpos] = np.maximum(hdr["last_deliver"][hpos], deliver_day)
     ctx.state.append_rows(
         SHIPS,
         {
             "id": ship_ids,
             "order": u_orders,
-            "deliver_day": np.where(pickup, collect, deliver).astype(np.int32),
+            "hpos": hpos,
+            "deliver_day": deliver_day,
             "pickup": pickup,
-            "ready_day": np.where(pickup, d + 1, 0).astype(np.int32),
+            "ready_day": np.where(pickup, ready_day, 0).astype(np.int32),
         },
     )
     # invoice per shipment
     billing.invoice_shipments(ctx, ship_ids, u_orders, hpos, inverse, line_idx, qty, ts)
-    _order_status(ctx, u_orders, int(ts.max()) + 2 * US_PER_SECOND)
+    _order_status(ctx, hpos, ts + 2 * US_PER_SECOND)  # one shipment per order
 
 
 def _add_working_days(country: str, day: int, n: int) -> int:
@@ -697,27 +766,26 @@ def _deliveries(ctx: Context) -> None:
             "is_deleted": np.zeros(ids.size, bool),
         },
     )
-    delivered_orders = np.unique(ships["order"][done])
-    if delivered_orders.size:
-        _order_status(ctx, delivered_orders, int(ts.max()) + US_PER_SECOND)
-        _plan_returns(ctx, delivered_orders)
+    delivered, which = np.unique(ships["hpos"][done], return_inverse=True)
+    if delivered.size:
+        last = np.zeros(delivered.size, np.int64)  # per order: its last delivery today
+        np.maximum.at(last, which, ts[is_done])
+        _order_status(ctx, delivered, last + US_PER_SECOND)
+        _plan_returns(ctx, delivered)
 
 
-def _order_status(ctx: Context, order_ids: np.ndarray, ts: int) -> None:
-    lines, hdr, ships = ctx.state.group(LINES), ctx.state.group(HDRS), ctx.state.group(SHIPS)
+def _order_status(ctx: Context, hpos: np.ndarray, ts: np.ndarray | int) -> None:
+    """Patch the status of the orders at header positions ``hpos`` (unique) from the header totals.
+
+    An order with any shipped quantity is never CANCELLED, also when its shipped lines have already
+    left the state."""
+    hdr = ctx.state.group(HDRS)
     d = ctx.ordinal
-    hpos = index_of(hdr["id"], order_ids)
-    m = np.isin(lines["order"], order_ids)
-    li = index_of(order_ids, lines["order"][m])
+    order_ids = hdr["id"][hpos]
     n = order_ids.size
-    open_ = np.zeros(n, np.int64)
-    shipped = np.zeros(n, np.int64)
-    np.add.at(open_, li, lines["open"][m])
-    np.add.at(shipped, li, lines["shipped"][m])
-    sm = np.isin(ships["order"], order_ids)
-    si = index_of(order_ids, ships["order"][sm])
-    undelivered = np.zeros(n, bool)
-    np.logical_or.at(undelivered, si, ships["deliver_day"][sm] > d)
+    open_ = hdr["open"][hpos]
+    shipped = hdr["shipped"][hpos]
+    undelivered = hdr["last_deliver"][hpos] > d
     invoice = hdr["invoice"][hpos]
     status = np.where(
         shipped == 0,
@@ -728,12 +796,15 @@ def _order_status(ctx: Context, order_ids: np.ndarray, ts: int) -> None:
             np.where(undelivered, "SHIPPED", np.where(invoice, "INVOICED", "DELIVERED")),
         ),
     )
+    # an order's patches never go back in time (a delivery late in the day before an earlier shipment)
+    ts = np.maximum(np.broadcast_to(np.asarray(ts, np.int64), (n,)), hdr["modified"][hpos] + US_PER_SECOND)
+    hdr["modified"][hpos] = ts
     ctx.out.add_patches(
         "erp.sales_order",
         {
             "sales_order_id": order_ids,
             "status": status.tolist(),
-            "modified_on": np.full(n, ts),
+            "modified_on": ts,
             "is_deleted": np.zeros(n, bool),
         },
     )
@@ -748,43 +819,51 @@ def _cleanup(ctx: Context) -> None:
         ctx.state.set_group(SHIPS, {k: v[~old_ship] for k, v in ships.items()})
         ships = ctx.state.group(SHIPS)
     if done_lines.any():
-        keep_orders = np.unique(np.concatenate([lines["order"][~done_lines], ships["order"]]))
-        ctx.state.set_group(
-            LINES, {k: v[~done_lines | np.isin(lines["order"], ships["order"])] for k, v in lines.items()}
-        )
-        keep_h = np.isin(hdr["id"], keep_orders) | (hdr["day"] >= d - 1)
+        # lines stay while open or while their order has a shipment in state; orders while they have
+        # a line or a shipment in state
+        in_ships = np.zeros(hdr["id"].size, bool)
+        in_ships[ships["hpos"]] = True
+        keep = ~done_lines | in_ships[lines["hpos"]]
+        needed = in_ships
+        needed[lines["hpos"][~done_lines]] = True
+        keep_h = needed | (hdr["day"] >= d - 1)
+        new_pos = np.cumsum(keep_h) - 1
+        kept = {k: v[keep] for k, v in lines.items()}
+        kept["hpos"] = new_pos[kept["hpos"]]
+        ctx.state.set_group(LINES, kept)
         ctx.state.set_group(HDRS, {k: v[keep_h] for k, v in hdr.items()})
+        ctx.state.set_group(SHIPS, {**ships, "hpos": new_pos[ships["hpos"]]})
 
 
 # -- returns -------------------------------------------------------------------------------------------
 
 
-def _plan_returns(ctx: Context, order_ids: np.ndarray) -> None:
+def _plan_returns(ctx: Context, hpos: np.ndarray) -> None:
     """Decide at delivery whether (part of) an order comes back; keep the line details."""
     hdr, lines = ctx.state.group(HDRS), ctx.state.group(LINES)
-    hpos = index_of(hdr["id"], order_ids)
-    fresh = ~hdr["return_planned"][hpos]
-    order_ids, hpos = order_ids[fresh], hpos[fresh]
+    hpos = hpos[~hdr["return_planned"][hpos]]
     hdr["return_planned"][hpos] = True
-    kind = hdr["kind"][hpos]
-    share = np.array([RETURN_SHARE[int(k)] for k in kind])
+    order_ids = hdr["id"][hpos]
+    share = np.array([RETURN_SHARE[int(k)] for k in hdr["kind"][hpos]])
     ret = keyed_unit(ctx.seed, "orders.return", order_ids) < share
     if not ret.any():
         return
-    order_ids, hpos = order_ids[ret], hpos[ret]
-    cand = np.nonzero(np.isin(lines["order"], order_ids) & (lines["shipped"] > 0) & (lines["invoice"] > 0))[0]
+    returning = np.zeros(hdr["id"].size, bool)
+    returning[hpos[ret]] = True
+    cand = np.nonzero(returning[lines["hpos"]] & (lines["shipped"] > 0) & (lines["invoice"] > 0))[0]
     if not cand.size:
         return
-    # one line per order (the one with the highest keyed draw), all or part of the shipped quantity
+    # one line per order (the one with the highest keyed draw), all or part of the quantity on the
+    # line's latest invoice: the credit note refers to that invoice and must not exceed it
     pick_u = keyed_unit(ctx.seed, "orders.return.line", lines["id"][cand])
     o = np.lexsort((-pick_u, lines["order"][cand]))
     first = np.r_[True, np.diff(lines["order"][cand][o]) != 0]
     chosen = cand[o][first]
-    shipped = lines["shipped"][chosen]
-    units = np.maximum(shipped // 1000, 1)
+    invoiced = lines["inv_qty"][chosen]
+    units = np.maximum(invoiced // 1000, 1)
     partial = keyed_unit(ctx.seed, "orders.return.qty", lines["id"][chosen]) < 0.3
-    qty = np.where(partial & (units > 1), np.maximum(units // 2, 1) * 1000, shipped)
-    hp = index_of(hdr["id"], lines["order"][chosen])
+    qty = np.where(partial & (units > 1), np.maximum(units // 2, 1) * 1000, invoiced)
+    hp = lines["hpos"][chosen]
     day = ctx.ordinal + keyed_int(ctx.seed, "orders.return.day", 2, 15, lines["id"][chosen])
     z = np.zeros(chosen.size, np.int64)
     ctx.state.append_rows(

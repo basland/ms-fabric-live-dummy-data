@@ -5,6 +5,7 @@ import pytest
 
 from brick_and_batch.runner.files import StateFiles
 from brick_and_batch.sim import inventory as inv
+from brick_and_batch.sim import purchasing
 from brick_and_batch.sim.state import State
 from brick_and_batch.storage.target import LocalTarget
 
@@ -33,6 +34,14 @@ def test_ledger_sums_equal_state(final_state, ledger, mini_lakehouse):
         ledger["warehouse_id"].to_pylist(), ledger["product_id"].to_pylist(), ledger["quantity"].to_pylist()
     ):
         sums[(slot_of_wh[w], idx_of_prod[p])] += int(q * 1000)
+    # sales of store days that have not synced yet: the stock is gone, the rows are in the outbox
+    held = final_state.groups.get("ob:erp.stock_movement") or {
+        "warehouse_id": [],
+        "product_id": [],
+        "quantity": [],
+    }
+    for w, p, q in zip(held["warehouse_id"].tolist(), held["product_id"].tolist(), held["quantity"].tolist()):
+        sums[(slot_of_wh[w], idx_of_prod[p])] += q
     g = final_state.groups[inv.GROUP]
     state = dict(
         zip(zip(inv.slot_of(g["key"]).tolist(), inv.product_of(g["key"]).tolist()), g["on_hand"].tolist())
@@ -95,9 +104,13 @@ def test_purchase_orders(mini_lakehouse):
 def test_ap_open_items(mini_lakehouse):
     inv_rows = mini_lakehouse.table("erp.supplier_invoice").to_pylist()
     paid = collections.Counter()
+    country = {1000 + i + 1: c for i, c in enumerate(("NL", "BE", "DE", "AT", "CH", "CZ", "PL", "SE"))}
     for r in mini_lakehouse.table("erp.supplier_payment").to_pylist():
         paid[r["supplier_invoice_id"]] += r["amount"]
-        assert r["payment_date"].weekday() == 3
+        # the Thursday run, moved to the next banking day when Thursday is a bank holiday
+        day = r["payment_date"]
+        thursday = day - dt.timedelta(days=(day.weekday() - 3) % 7)
+        assert purchasing.banking_day(country[r["company_id"]], thursday.toordinal()) == day.toordinal()
     assert paid
     for r in inv_rows:
         assert r["total_amount"] - paid.get(r["supplier_invoice_id"], 0) == r["open_amount"]

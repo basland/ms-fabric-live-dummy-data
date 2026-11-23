@@ -206,3 +206,51 @@ class Stream:
     def sample(self, population: int, k: int) -> np.ndarray:
         """k distinct indices out of range(population), in random order."""
         return self.permutation(population)[: min(k, population)]
+
+
+class Streams:
+    """One stream per key (store, company, ...) for a purpose and day, drawn as if vectorised.
+
+    ``streams.sized(sizes)`` returns a stream whose draws of ``sum(sizes)`` values take the first
+    ``sizes[0]`` values from the first key's stream, the next ``sizes[1]`` from the second key's
+    stream, and so on. Rows must therefore be grouped by key in key order. What one key draws never
+    depends on the other keys, so partitions (stores, companies) can be simulated independently
+    and still produce the same data.
+    """
+
+    def __init__(self, seed: int, name: str, keys: Any, *prefix: int) -> None:
+        self.keys = [int(k) for k in np.asarray(keys).tolist()]
+        self._streams = [Stream(seed, name, *prefix, k) for k in self.keys]
+
+    def __len__(self) -> int:
+        return len(self._streams)
+
+    def sized(self, sizes: Any) -> Stream:
+        sizes = np.asarray(sizes, dtype=np.int64)
+        if sizes.size != len(self._streams):
+            raise ValueError(f"{sizes.size} group sizes for {len(self._streams)} keys")
+        return _GroupedStream(self._streams, sizes)
+
+    def per_key(self) -> Stream:
+        """Exactly one value per key and draw."""
+        return self.sized(np.ones(len(self._streams), np.int64))
+
+
+class _GroupedStream(Stream):
+    __slots__ = ("_parts", "_sizes", "_total")
+
+    def __init__(self, streams: list[Stream], sizes: np.ndarray) -> None:
+        self._parts = streams
+        self._sizes = sizes
+        self._total = int(sizes.sum())
+        self.name = streams[0].name if streams else ""
+
+    def raw(self, n: int) -> np.ndarray:
+        if int(n) != self._total:
+            raise ValueError(f"grouped stream draws {self._total} values at a time, not {n}")
+        if n <= 0:
+            return np.empty(0, dtype=np.uint64)
+        return np.concatenate([s.raw(int(k)) for s, k in zip(self._parts, self._sizes.tolist())])
+
+    def permutation(self, n: int) -> np.ndarray:  # pragma: no cover - mixes groups
+        raise NotImplementedError("permutations are not grouped")

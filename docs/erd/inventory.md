@@ -22,6 +22,7 @@ erDiagram
         decimal128_18_4 unit_cost
         string reference_type
         int64 reference_id
+        int32 partition_month
     }
     erp_transfer_order {
         int64 transfer_order_id PK
@@ -33,6 +34,7 @@ erDiagram
         date32 shipped_on
         date32 received_on
         string status
+        int32 partition_month
     }
     erp_transfer_order_line {
         int64 transfer_order_line_id PK
@@ -40,6 +42,7 @@ erDiagram
         int32 line_number
         int64 product_id FK
         decimal128_18_3 quantity
+        int32 partition_month
     }
     erp_stock_count {
         int64 stock_count_id PK
@@ -48,6 +51,7 @@ erDiagram
         date32 count_date
         string count_type
         int64 product_category_id FK
+        int32 partition_month
     }
     erp_stock_count_line {
         int64 stock_count_line_id PK
@@ -56,6 +60,7 @@ erDiagram
         decimal128_18_3 book_quantity
         decimal128_18_3 counted_quantity
         decimal128_18_3 difference_quantity
+        int32 partition_month
     }
     erp_warehouse ||--o{ erp_replenishment_rule : "warehouse_id"
     erp_product ||--o{ erp_replenishment_rule : "product_id"

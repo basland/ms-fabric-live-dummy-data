@@ -925,7 +925,7 @@
           "logical_type": "text",
           "arrow_type": "string",
           "nullable": false,
-          "description": "Opportunity name.",
+          "description": "Opportunity (project) name; the ERP project-site address and orders carry the same name.",
           "foreign_key": null,
           "code_list": null,
           "mutable": false,
@@ -1171,7 +1171,7 @@
           "logical_type": "code",
           "arrow_type": "string",
           "nullable": false,
-          "description": "Quote number (QUO-<yy>-<seq>); revisions share the number.",
+          "description": "Quote number (QUO-<country>-<yy>-<seq>, yy = year of the first quote); revisions share the number.",
           "foreign_key": null,
           "code_list": null,
           "mutable": false,
@@ -1267,7 +1267,7 @@
           "logical_type": "int",
           "arrow_type": "int32",
           "nullable": false,
-          "description": "Draft, active, won or closed.",
+          "description": "Active while the opportunity is open; won or closed (lost, revised) with it.",
           "foreign_key": null,
           "code_list": "quote_statecode",
           "mutable": true,
@@ -1680,6 +1680,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -1958,6 +1970,18 @@
           "foreign_key": null,
           "code_list": null,
           "mutable": true,
+          "dirty": [],
+          "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
           "dirty": [],
           "pii": false
         }
@@ -3612,6 +3636,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -3796,6 +3832,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -3891,6 +3939,18 @@
           "foreign_key": null,
           "code_list": null,
           "mutable": true,
+          "dirty": [],
+          "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
           "dirty": [],
           "pii": false
         }
@@ -5854,6 +5914,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -6024,6 +6096,18 @@
           "foreign_key": null,
           "code_list": null,
           "mutable": true,
+          "dirty": [],
+          "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
           "dirty": [],
           "pii": false
         }
@@ -6295,6 +6379,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -6454,6 +6550,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -6564,6 +6672,18 @@
           "foreign_key": null,
           "code_list": null,
           "mutable": true,
+          "dirty": [],
+          "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
           "dirty": [],
           "pii": false
         }
@@ -6735,6 +6855,18 @@
           "foreign_key": null,
           "code_list": null,
           "mutable": true,
+          "dirty": [],
+          "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
           "dirty": [],
           "pii": false
         }
@@ -6933,6 +7065,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -7056,6 +7200,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -7163,6 +7319,18 @@
           "foreign_key": null,
           "code_list": null,
           "mutable": true,
+          "dirty": [],
+          "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
           "dirty": [],
           "pii": false
         }
@@ -7375,6 +7543,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -7518,6 +7698,18 @@
           "foreign_key": null,
           "code_list": null,
           "mutable": true,
+          "dirty": [],
+          "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
           "dirty": [],
           "pii": false
         }
@@ -7691,6 +7883,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -7814,6 +8018,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -7935,13 +8151,25 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
     {
       "schema": "erp",
       "name": "sales_order",
-      "description": "Webshop orders (the B2B portal is the webshop) and return orders. Private customers pay online when ordering; business customers with a credit account buy on invoice.",
+      "description": "Webshop orders (the B2B portal is the webshop) and return orders. Private customers authorise an online payment at checkout, captured when each shipment is invoiced; business customers with a credit account buy on invoice. Return orders carry negative amounts and quantities, like their credit notes.",
       "grain": "One row per order.",
       "primary_key": "sales_order_id",
       "business_key": [
@@ -8273,6 +8501,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -8439,7 +8679,7 @@
           "logical_type": "id",
           "arrow_type": "int64",
           "nullable": true,
-          "description": "Returned line (return orders).",
+          "description": "Returned line (return orders, whose quantities and amounts are negative).",
           "foreign_key": "erp.sales_order_line",
           "code_list": null,
           "mutable": false,
@@ -8515,6 +8755,18 @@
           "foreign_key": null,
           "code_list": null,
           "mutable": true,
+          "dirty": [],
+          "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
           "dirty": [],
           "pii": false
         }
@@ -8676,6 +8928,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -8783,6 +9047,18 @@
           "foreign_key": null,
           "code_list": null,
           "mutable": true,
+          "dirty": [],
+          "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
           "dirty": [],
           "pii": false
         }
@@ -9052,6 +9328,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -9210,6 +9498,18 @@
           "foreign_key": null,
           "code_list": null,
           "mutable": true,
+          "dirty": [],
+          "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
           "dirty": [],
           "pii": false
         }
@@ -9371,6 +9671,18 @@
           "mutable": true,
           "dirty": [],
           "pii": false
+        },
+        {
+          "name": "partition_month",
+          "logical_type": "int",
+          "arrow_type": "int32",
+          "nullable": false,
+          "description": "Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need.",
+          "foreign_key": null,
+          "code_list": null,
+          "mutable": false,
+          "dirty": [],
+          "pii": false
         }
       ]
     },
@@ -9426,7 +9738,7 @@
           "logical_type": "text",
           "arrow_type": "string",
           "nullable": true,
-          "description": "Site name.",
+          "description": "Site name (project sites: the name of the CRM opportunity).",
           "foreign_key": null,
           "code_list": null,
           "mutable": false,
@@ -10111,6 +10423,10 @@
       {
         "code": "RECEIVED",
         "description": "Returned goods received"
+      },
+      {
+        "code": "DISPOSED",
+        "description": "Returned goods received and disposed of: the DC no longer stocks the product"
       }
     ],
     "carrier": [
@@ -10291,6 +10607,10 @@
       {
         "code": "T10",
         "description": "Standard cost revaluation"
+      },
+      {
+        "code": "T11",
+        "description": "Stock transfer between cost centers"
       }
     ]
   },

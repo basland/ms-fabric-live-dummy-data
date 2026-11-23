@@ -9,7 +9,7 @@ S = "erp"
 SALES_ORDER = define(
     S,
     "sales_order",
-    "Webshop orders (the B2B portal is the webshop) and return orders. Private customers pay online when ordering; business customers with a credit account buy on invoice.",
+    "Webshop orders (the B2B portal is the webshop) and return orders. Private customers authorise an online payment at checkout, captured when each shipment is invoiced; business customers with a credit account buy on invoice. Return orders carry negative amounts and quantities, like their credit notes.",
     "One row per order.",
     [
         pk("sales_order_id", "Surrogate key."),
@@ -71,7 +71,7 @@ SALES_ORDER_LINE = define(
         fk(
             "original_sales_order_line_id",
             "erp.sales_order_line",
-            "Returned line (return orders).",
+            "Returned line (return orders, whose quantities and amounts are negative).",
             nullable=True,
         ),
         col(
@@ -209,7 +209,7 @@ CUSTOMER_ADDRESS = define(
         pk("customer_address_id", "Surrogate key."),
         fk("customer_id", "erp.customer", "Customer."),
         code("address_type", "address_type", "Address type."),
-        text("name", "Site name.", dirty=("case",)),
+        text("name", "Site name (project sites: the name of the CRM opportunity).", dirty=("case",)),
         text("street", "Street.", dirty=("typo", "case")),
         text("house_number", "House number."),
         text("postal_code", "Postal code.", dirty=("format",)),

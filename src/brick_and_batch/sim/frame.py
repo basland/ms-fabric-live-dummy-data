@@ -15,6 +15,7 @@ broadcast. Missing nullable columns become all-null.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -27,6 +28,23 @@ from brick_and_batch.schema.registry import DECIMAL_TYPES, TABLES, Column, Table
 
 Columns = dict[str, Any]
 
+# Large parts are handed over as Arrow tables as soon as they are emitted, when the runner gives a
+# converter: Arrow holds text far more compactly than Python lists (day one of a large scale
+# factor emits tens of millions of rows). Tables the ledger reads back during the same day
+# (finance._col) stay column dicts.
+CONVERT_ROWS = 100_000
+READ_DURING_DAY = frozenset(
+    {
+        "erp.customer_payment",
+        "erp.pos_payment",
+        "erp.pos_transaction",
+        "erp.sales_invoice",
+        "erp.stock_movement",
+        "erp.supplier_invoice",
+        "erp.supplier_payment",
+    }
+)
+
 
 @dataclass
 class Masked:
@@ -36,11 +54,20 @@ class Masked:
 
 @dataclass
 class DayOutput:
-    rows: dict[str, list[Columns]] = field(default_factory=dict)
+    """Rows and patches per table: column dicts, or Arrow tables (with ``partition_month``) for
+    parts converted on the way in by ``convert``."""
+
+    rows: dict[str, list[Columns | pa.Table]] = field(default_factory=dict)
     patches: dict[str, list[Columns]] = field(default_factory=dict)
+    convert: Callable[[str, Columns], pa.Table] | None = None
 
     def add_rows(self, table: str, columns: Columns) -> None:
-        if _length(columns):
+        n = _length(columns)
+        if not n:
+            return
+        if self.convert is not None and n >= CONVERT_ROWS and table not in READ_DURING_DAY:
+            self.rows.setdefault(table, []).append(self.convert(table, columns))
+        else:
             self.rows.setdefault(table, []).append(columns)
 
     def add_patches(self, table: str, columns: Columns) -> None:
@@ -70,6 +97,10 @@ def _column_array(col: Column, value: Any, n: int) -> pa.Array:
         mask = np.asarray(value.mask, dtype=bool)
         value = value.values
     if np.ndim(value) == 0 and not isinstance(value, (list, tuple)):
+        if col.type in ("code", "text", "guid") and mask is None:
+            if value is None and not col.nullable:
+                raise ValueError(f"column {col.name}: nulls in non-nullable column")
+            return pa.repeat(pa.scalar(value, pa.string()), n)  # a constant: no Python list
         value = [value] * n if col.type in ("code", "text", "guid") else np.full(n, value)
     if col.type in DECIMAL_TYPES:
         arr = to_decimal_array(np.asarray(value, dtype=np.int64), t.scale, t.precision, mask)
@@ -77,7 +108,7 @@ def _column_array(col: Column, value: Any, n: int) -> pa.Array:
         days = np.asarray(value, dtype=np.int64) - EPOCH_ORDINAL
         arr = pa.array(days.astype(np.int32), pa.int32(), mask=mask).cast(pa.date32())
     elif col.type == "timestamp":
-        us = np.asarray(value, dtype=np.int64)
+        us = np.array(value, dtype=np.int64, copy=True)  # never share memory with the state
         arr = pa.array(us, pa.int64(), mask=mask).cast(pa.timestamp("us")).cast(t)
     elif col.type in ("code", "text", "guid"):
         seq = value.tolist() if isinstance(value, np.ndarray) else list(value)
@@ -85,7 +116,7 @@ def _column_array(col: Column, value: Any, n: int) -> pa.Array:
         if mask is not None:
             arr = pa.array([None if m else v for v, m in zip(seq, mask)], pa.string())
     else:
-        arr = pa.array(np.asarray(value), t, mask=mask)
+        arr = pa.array(np.array(value, copy=True), t, mask=mask)  # never share memory with the state
     if len(arr) != n:
         raise ValueError(f"column {col.name}: length {len(arr)} != {n}")
     if not col.nullable and arr.null_count:

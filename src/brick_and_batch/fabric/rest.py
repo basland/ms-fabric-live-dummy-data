@@ -64,6 +64,26 @@ def _parse(raw: bytes) -> Any:
         return raw.decode("utf-8", "replace")
 
 
+CONNECTION_ERRORS = (urllib.error.URLError, TimeoutError, ConnectionError)
+
+
+def error_message(body: Any, default: str = "request failed") -> str:
+    """The error text of a Fabric response or failed operation body."""
+    if isinstance(body, dict):
+        err = body.get("error")
+        if isinstance(err, dict):
+            parts = [str(err[k]) for k in ("errorCode", "message") if err.get(k)]
+            if parts:
+                return ": ".join(parts)
+        parts = [str(body[k]) for k in ("errorCode", "message") if body.get(k)]
+        if parts:
+            return ": ".join(parts)
+        return default
+    if body:
+        return str(body)[:500]
+    return default
+
+
 class FabricClient:
     def __init__(
         self,
@@ -72,6 +92,7 @@ class FabricClient:
         sleep: Callable[[float], None] = time.sleep,
         max_retries: int = 6,
         lro_timeout: float = 1800,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if token_provider is None:
             from brick_and_batch.fabric.runtime import get_token
@@ -84,56 +105,91 @@ class FabricClient:
         self.sleep = sleep
         self.max_retries = max_retries
         self.lro_timeout = lro_timeout
+        self.clock = clock
 
     def _url(self, path: str) -> str:
         return path if path.startswith("http") else f"{API}/{path.lstrip('/')}"
 
+    def _send(self, method: str, url: str, data: bytes | None) -> Response:
+        headers = {
+            "Authorization": f"Bearer {self.token_provider()}",
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+        }
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        return self.transport(method, url, headers, data)
+
     def request(self, method: str, path: str, body: Any = None, *, wait: bool = True) -> Any:
         url = self._url(path)
         data = None if body is None else json.dumps(body).encode("utf-8")
-        for attempt in range(self.max_retries + 1):
-            headers = {
-                "Authorization": f"Bearer {self.token_provider()}",
-                "User-Agent": USER_AGENT,
-                "Accept": "application/json",
-            }
-            if data is not None:
-                headers["Content-Type"] = "application/json"
-            resp = self.transport(method, url, headers, data)
+        attempt = 0
+        while True:
+            try:
+                resp = self._send(method, url, data)
+            except CONNECTION_ERRORS as exc:
+                if attempt >= self.max_retries:
+                    raise FabricApiError(0, f"connection failed: {exc}") from exc
+                self.sleep(min(2.0**attempt, 60.0))
+                attempt += 1
+                continue
             if resp.status in RETRY_STATUS and attempt < self.max_retries:
                 self.sleep(_retry_after(resp, attempt))
+                attempt += 1
                 continue
             if resp.status == 202 and wait:
                 return self._wait(resp)
             if resp.status >= 400:
-                msg = resp.body.get("message") if isinstance(resp.body, dict) else str(resp.body)
-                raise FabricApiError(resp.status, msg or "request failed", resp.body)
+                raise FabricApiError(resp.status, error_message(resp.body), resp.body)
             if resp.status == 202:
                 return {
                     "_location": resp.header("Location"),
                     "_operation_id": resp.header("x-ms-operation-id"),
                 }
             return resp.body
-        raise FabricApiError(429, "too many retries")  # pragma: no cover
 
     def _wait(self, resp: Response) -> Any:
+        """Poll a long-running operation until it succeeds, fails or ``lro_timeout`` passes.
+
+        The deadline is checked before every poll, so throttling or server errors while polling
+        cannot keep it waiting forever."""
         location = resp.header("Location")
         op_id = resp.header("x-ms-operation-id")
         if not location:
             return resp.body
-        deadline = time.monotonic() + self.lro_timeout
+        deadline = self.clock() + self.lro_timeout
+        body: Any = None
+        last_error = ""
+        errors = 0
+        delay = _retry_after(resp, 0, default=2.0)
         while True:
-            self.sleep(_retry_after(resp, 0, default=2.0))
-            resp = self.transport(
-                "GET",
-                location,
-                {"Authorization": f"Bearer {self.token_provider()}", "User-Agent": USER_AGENT},
-                None,
-            )
+            if self.clock() >= deadline:
+                detail = f" (last error: {last_error})" if last_error else ""
+                raise FabricApiError(
+                    504, f"long-running operation timed out after {self.lro_timeout:.0f} s{detail}", body
+                )
+            self.sleep(delay)
+            try:
+                resp = self._send("GET", location, None)
+            except CONNECTION_ERRORS as exc:
+                errors += 1
+                last_error = f"connection failed: {exc}"
+                if errors > self.max_retries:
+                    raise FabricApiError(0, last_error) from exc
+                delay = min(2.0**errors, 60.0)
+                continue
             if resp.status in RETRY_STATUS:
+                last_error = f"{resp.status} {error_message(resp.body, 'while polling')}"
+                delay = _retry_after(resp, min(errors, 6), default=None)
+                errors += 1
                 continue
             if resp.status >= 400:
-                raise FabricApiError(resp.status, "long-running operation failed", resp.body)
+                raise FabricApiError(
+                    resp.status,
+                    f"long-running operation failed: {error_message(resp.body)}",
+                    resp.body,
+                )
+            errors = 0
             body = resp.body if isinstance(resp.body, dict) else {}
             state = str(body.get("status", "")).lower()
             if state in ("succeeded", "completed"):
@@ -141,21 +197,17 @@ class FabricClient:
                     result_url = (
                         f"{API}/operations/{op_id}/result" if op_id else location.rstrip("/") + "/result"
                     )
-                    res = self.transport(
-                        "GET",
-                        result_url,
-                        {"Authorization": f"Bearer {self.token_provider()}", "User-Agent": USER_AGENT},
-                        None,
-                    )
+                    res = self._send("GET", result_url, None)
                     if res.status < 400:
                         return res.body
                 return body
             if state in ("failed", "cancelled", "canceled"):
-                raise FabricApiError(500, f"long-running operation {state}", body)
+                raise FabricApiError(
+                    500, f"long-running operation {state}: {error_message(body, 'no details')}", body
+                )
             if resp.status == 200 and not state:
                 return resp.body
-            if time.monotonic() > deadline:
-                raise FabricApiError(504, "long-running operation timed out", body)
+            delay = _retry_after(resp, 0, default=2.0)
 
     # convenience ------------------------------------------------------------------------------
     def get(self, path: str) -> Any:

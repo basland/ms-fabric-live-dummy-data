@@ -62,3 +62,38 @@ def test_generated_lakehouse_reads_back(spark, mini_lakehouse):
     receipts = read_lakehouse_table(spark, mini_lakehouse.root, "erp", "pos_transaction")
     joined = lines.groupBy("pos_transaction_id").sum("line_amount").join(receipts, "pos_transaction_id")
     assert joined.filter("`sum(line_amount)` <> total_amount").count() == 0
+
+
+def test_slice_written_files_read_back(spark, tmp_path):
+    """Data files written by company-slice workers and committed with their own statistics read
+    back in Spark, also with filters that use those statistics to skip files."""
+    from brick_and_batch.runner.runner import run
+    from brick_and_batch.schema import TABLES
+    from brick_and_batch.sim.simulation import factory
+    from brick_and_batch.storage.delta_store import DeltaStore
+    from brick_and_batch.storage.target import LocalTarget
+    from brick_and_batch.world.world import MINI
+    from tests.sim_fixtures import MINI_CFG
+
+    cfg = MINI_CFG.replace(history_start_date=dt.date(2025, 12, 10), scale_factor=0.2)
+    target = LocalTarget(tmp_path)
+    run(
+        target,
+        cfg,
+        until=dt.date(2025, 12, 20),
+        simulation_factory=factory(MINI),
+        log=lambda m: None,
+        workers=2,
+        maintenance=False,
+    )
+    store = DeltaStore(target)
+    table = TABLES["erp.pos_transaction"]
+    expected = store.read(table, ["pos_transaction_id", "transaction_at"])
+    df = read_lakehouse_table(spark, tmp_path, "erp", "pos_transaction")
+    assert df.count() == expected.num_rows
+    ids = sorted(expected.column("pos_transaction_id").to_pylist())
+    mid = ids[len(ids) // 2]
+    assert df.where(f"pos_transaction_id >= {mid}").count() == sum(i >= mid for i in ids)
+    last = max(expected.column("transaction_at").to_pylist())
+    stamp = last.strftime("%Y-%m-%d %H:%M:%S.%f")
+    assert df.where(f"transaction_at >= timestamp'{stamp}'").count() >= 1

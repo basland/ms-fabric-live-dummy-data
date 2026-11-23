@@ -120,6 +120,7 @@ erDiagram
         timestamp actual_start
         timestamp actual_end
         int32 statecode
+        int32 partition_month
     }
     crm_loyalty_account {
         int64 loyalty_account_id PK
@@ -139,6 +140,7 @@ erDiagram
         date32 transaction_date
         string erp_receipt_number
         string store_code
+        int32 partition_month
     }
     crm_option_set_value {
         int64 option_set_value_id PK

@@ -20,6 +20,7 @@ erDiagram
         decimal128_18_2 discount_amount
         int32 line_count
         int64 original_pos_transaction_id FK
+        int32 partition_month
     }
     erp_pos_transaction_line {
         int64 pos_transaction_line_id PK
@@ -33,12 +34,14 @@ erDiagram
         decimal128_9_4 vat_rate
         decimal128_18_2 vat_amount
         int64 promotion_id FK
+        int32 partition_month
     }
     erp_pos_payment {
         int64 pos_payment_id PK
         int64 pos_transaction_id FK
         string payment_method
         decimal128_18_2 amount
+        int32 partition_month
     }
     erp_sales_order {
         int64 sales_order_id PK
@@ -64,6 +67,7 @@ erDiagram
         decimal128_18_2 total_amount
         decimal128_18_2 vat_amount
         string status
+        int32 partition_month
     }
     erp_sales_order_line {
         int64 sales_order_line_id PK
@@ -82,6 +86,7 @@ erDiagram
         decimal128_18_3 quantity_shipped
         decimal128_18_3 quantity_cancelled
         string status
+        int32 partition_month
     }
     erp_shipment {
         int64 shipment_id PK
@@ -93,6 +98,7 @@ erDiagram
         string tracking_number
         date32 delivered_on
         string status
+        int32 partition_month
     }
     erp_shipment_line {
         int64 shipment_line_id PK
@@ -100,6 +106,7 @@ erDiagram
         int64 sales_order_line_id FK
         int64 product_id FK
         decimal128_18_3 quantity
+        int32 partition_month
     }
     erp_sales_invoice {
         int64 sales_invoice_id PK
@@ -120,6 +127,7 @@ erDiagram
         decimal128_18_2 total_amount
         decimal128_18_2 open_amount
         string payment_status
+        int32 partition_month
     }
     erp_sales_invoice_line {
         int64 sales_invoice_line_id PK
@@ -131,6 +139,7 @@ erDiagram
         decimal128_18_2 line_amount
         decimal128_9_4 vat_rate
         decimal128_18_2 vat_amount
+        int32 partition_month
     }
     erp_customer_payment {
         int64 customer_payment_id PK
@@ -142,6 +151,7 @@ erDiagram
         string payment_method
         string currency_code
         decimal128_18_2 amount
+        int32 partition_month
     }
     erp_warehouse ||--o{ erp_pos_transaction : "store_id"
     erp_customer |o--o{ erp_pos_transaction : "customer_id"

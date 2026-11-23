@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
+import os
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -12,15 +14,23 @@ from pathlib import Path
 from typing import Any
 
 from brick_and_batch._version import WORLD_VERSION, __version__
-from brick_and_batch.config import ConfigError, GeneratorConfig, check_locked, default_history_start
+from brick_and_batch.config import ConfigError, GeneratorConfig, check_locked
+from brick_and_batch.core.clock import EPOCH_ORDINAL, US_PER_DAY, US_PER_MINUTE, utc_to_local
 from brick_and_batch.fabric import runtime
-from brick_and_batch.fabric.notebook_template import NOTEBOOK_NAME, notebook_definition, render_notebook
+from brick_and_batch.fabric.notebook_template import (
+    check_vcores,
+    notebook_definition,
+    notebook_name,
+    render_notebook,
+)
 from brick_and_batch.fabric.onelake import LakehouseFiles, OneLakeTarget
 from brick_and_batch.fabric.rest import FabricClient
 
 STATE = "_generator"
 TIME_ZONE = "W. Europe Standard Time"
 JOB_TYPE = "RunNotebook"
+DEFAULT_SCHEDULE_TIME = "02:00"
+ACTIVE_JOB_STATES = ("notstarted", "inprogress")
 
 
 class InstallError(RuntimeError):
@@ -28,6 +38,10 @@ class InstallError(RuntimeError):
 
 
 # -- helpers --------------------------------------------------------------------------------------
+
+
+RUN_KEYS = ("world_digest", "company_slices")  # config.json keys owned by the runner
+SIZING_KEYS = ("notebook_vcores", "workers")  # install options that only size the run (kept on reset)
 
 
 def _find(items: list[dict[str, Any]], name: str) -> dict[str, Any] | None:
@@ -72,15 +86,46 @@ def _package_dir() -> Path:
     return path
 
 
-def upload_package(files: LakehouseFiles, log: Callable[[str], None]) -> str:
-    rel = f"{STATE}/package/{__version__}"
+def _package_files(root: Path) -> list[Path]:
+    return sorted(
+        p
+        for p in root.rglob("*")
+        if p.is_file() and "__pycache__" not in p.relative_to(root).parts and p.suffix != ".pyc"
+    )
+
+
+def package_hash(root: Path | None = None) -> str:
+    """Content hash of the package files (what is uploaded), independent of the version text."""
+    root = root or _package_dir()
+    h = hashlib.sha256()
+    for p in _package_files(root):
+        h.update(p.relative_to(root).as_posix().encode("utf-8") + b"\0")
+        h.update(hashlib.sha256(p.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def package_path(digest: str) -> str:
+    """Folder (under Files/) of an uploaded package: version plus content hash, so a changed
+    development build never overwrites the package a running notebook imports from."""
+    return f"{STATE}/package/{__version__}-{digest[:12]}"
+
+
+def upload_package(files: LakehouseFiles, log: Callable[[str], None], digest: str | None = None) -> str:
+    rel = package_path(digest or package_hash())
     with tempfile.TemporaryDirectory() as tmp:
         dest = Path(tmp) / "brick_and_batch"
         shutil.copytree(_package_dir(), dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         files.remove(rel)
-        files.copy_local_dir(Path(tmp), rel)
+        # notebookutils.fs.cp puts a copied folder inside the destination: Files/<rel>/brick_and_batch
+        files.copy_local_dir(dest, rel)
+    if not _package_present(files, rel):
+        raise InstallError(f"The package was uploaded to Files/{rel} but is not readable there.")
     log(f"Uploaded package {__version__} to Files/{rel}")
     return rel
+
+
+def _package_present(files: LakehouseFiles, rel: str | None) -> bool:
+    return bool(rel) and files.exists(f"{rel}/brick_and_batch/__init__.py")
 
 
 def _read_config(files: LakehouseFiles) -> dict[str, Any] | None:
@@ -88,109 +133,199 @@ def _read_config(files: LakehouseFiles) -> dict[str, Any] | None:
     return json.loads(text) if text else None
 
 
-def _schedule_body(schedule_time: str, enabled: bool = True) -> dict[str, Any]:
-    start = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+def normalise_time(value: str) -> str:
+    """``"2:5"`` -> ``"02:05"``; refuses anything that is not a time of day."""
+    hh, sep, mm = str(value).strip().partition(":")
+    if not (sep and hh.isdigit() and mm.isdigit() and 0 <= int(hh) < 24 and 0 <= int(mm) < 60):
+        raise ConfigError(f"schedule_time must be HH:mm (00:00-23:59), got {value!r}")
+    return f"{int(hh):02d}:{int(mm):02d}"
+
+
+def next_slot(schedule_time: str, now: dt.datetime | None = None) -> dt.datetime:
+    """The next occurrence of ``schedule_time`` in Europe/Amsterdam wall-clock time, after ``now``.
+
+    A schedule that starts in the past triggers a run at once, on top of the seed run."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    us = int((now - dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)) / dt.timedelta(microseconds=1))
+    local = int(utc_to_local([us])[0])
+    hh, mm = (int(x) for x in normalise_time(schedule_time).split(":"))
+    day_start = local - local % US_PER_DAY
+    slot = day_start + (hh * 60 + mm) * US_PER_MINUTE
+    if slot <= local:
+        slot += US_PER_DAY
+    day = dt.date.fromordinal(EPOCH_ORDINAL + slot // US_PER_DAY)
+    return dt.datetime(day.year, day.month, day.day, hh, mm)
+
+
+def _schedule_body(
+    schedule_time: str, enabled: bool = True, now: dt.datetime | None = None
+) -> dict[str, Any]:
     return {
         "enabled": enabled,
         "configuration": {
             "type": "Daily",
             "times": [schedule_time],
-            "startDateTime": start.strftime("%Y-%m-%dT%H:%M:%S"),
+            "startDateTime": next_slot(schedule_time, now).strftime("%Y-%m-%dT%H:%M:%S"),
             "endDateTime": "2099-12-31T23:59:59",
             "localTimeZoneId": TIME_ZONE,
         },
     }
 
 
+def _active_jobs(client: FabricClient, ws: str, notebook_id: str) -> list[dict[str, Any]]:
+    jobs = client.list(f"workspaces/{ws}/items/{notebook_id}/jobs/instances")
+    return [j for j in jobs if str(j.get("status", "")).lower() in ACTIVE_JOB_STATES]
+
+
+def _requested_config(
+    existing: dict[str, Any] | None,
+    scale_factor: float | None,
+    history_start_date: dt.date | str | None,
+    seed: int | None,
+    dirty_data_rate: float | None,
+) -> GeneratorConfig:
+    """Parameters left out are taken as installed; a first install uses the documented defaults."""
+    if isinstance(history_start_date, str):
+        history_start_date = dt.date.fromisoformat(history_start_date)
+    given = {
+        k: v
+        for k, v in {
+            "scale_factor": scale_factor,
+            "history_start_date": history_start_date,
+            "seed": seed,
+            "dirty_data_rate": dirty_data_rate,
+        }.items()
+        if v is not None
+    }
+    if existing is None:
+        return GeneratorConfig(**given)
+    installed = GeneratorConfig.from_json(existing)
+    return installed.replace(**given, world_version=WORLD_VERSION)
+
+
 # -- install --------------------------------------------------------------------------------------
 
 
 def install(
-    scale_factor: float = 1,
+    scale_factor: float | None = None,
     history_start_date: dt.date | str | None = None,
-    seed: int = 42,
-    dirty_data_rate: float = 0.01,
+    seed: int | None = None,
+    dirty_data_rate: float | None = None,
     lakehouse_name: str = "BrickAndBatch",
-    schedule_time: str = "02:00",
+    schedule_time: str | None = None,
     run_now: bool = True,
     reset: bool = False,
     *,
+    vcores: int | None = None,
+    workers: int | None = None,
     client: FabricClient | None = None,
     files_factory: Callable[[str, str], LakehouseFiles] | None = None,
     workspace_id: str | None = None,
     log: Callable[[str], None] = print,
 ) -> dict[str, Any]:
-    """Install (or update) the generator in the current workspace. Idempotent."""
+    """Install (or update) the generator in the current workspace. Idempotent.
+
+    Parameters that are left out keep their installed value (on a first install: seed 42, scale
+    factor 1, dirty-data rate 0.01, history from January 1 two years ago, schedule at 02:00).
+
+    ``vcores``: size of the managed notebook (2, 4, 8, 16, 32 or 64; default 2 below scale factor
+    100 and 16 from 100 on). ``workers``: processes that simulate the eight companies in parallel
+    (default: one per vCore from scale factor 10 on, at most eight).
+    """
+    if vcores is not None:
+        check_vcores(vcores)
+    if workers is not None and int(workers) < 1:
+        raise ValueError(f"workers must be at least 1, not {workers}")
+    if schedule_time is not None:
+        schedule_time = normalise_time(schedule_time)
     if isinstance(history_start_date, str):
         history_start_date = dt.date.fromisoformat(history_start_date)
-    cfg = GeneratorConfig(
-        seed=seed,
-        scale_factor=scale_factor,
-        history_start_date=history_start_date or default_history_start(),
-        dirty_data_rate=dirty_data_rate,
-    )
-    hh, _, mm = schedule_time.partition(":")
-    if not (hh.isdigit() and mm.isdigit() and 0 <= int(hh) < 24 and 0 <= int(mm) < 60):
-        raise ConfigError("schedule_time must be HH:MM")
     client = client or FabricClient()
     ws = workspace_id or runtime.workspace_id()
     lh = find_or_create_lakehouse(client, ws, lakehouse_name, log)
     files = (files_factory or (lambda w, lh_id: LakehouseFiles(w, lh_id)))(ws, lh["id"])
 
     existing = _read_config(files)
+    sizing = {k: v for k, v in (existing or {}).items() if k in SIZING_KEYS}
+    if vcores is not None:
+        sizing["notebook_vcores"] = int(vcores)
+    if workers is not None:
+        sizing["workers"] = int(workers)
+    cfg = _requested_config(existing, scale_factor, history_start_date, seed, dirty_data_rate)
     if existing is not None and not reset:
         check_locked(GeneratorConfig.from_json(existing), cfg)
+    schedule_time = schedule_time or (existing or {}).get("schedule_time") or DEFAULT_SCHEDULE_TIME
+    schedule_time = normalise_time(schedule_time)
+    nb_name = notebook_name(lh["displayName"])
+    nb = _find(client.list(f"workspaces/{ws}/notebooks"), nb_name)
+    active = _active_jobs(client, ws, nb["id"]) if nb is not None else []
     if existing is not None and reset:
+        if active:
+            raise InstallError(
+                f"A run of '{nb_name}' is in progress; wait for it to finish (or cancel it) before reset=True."
+            )
         log("reset=True: deleting generated tables and generator state")
         _reset_files(files)
         existing = None
 
-    package_rel = None
-    if existing is None or existing.get("package_version") != __version__:
-        package_rel = upload_package(files, log)
+    digest = package_hash()
+    package_rel = (existing or {}).get("package_path")
+    package_uploaded = False
+    if existing is None or existing.get("package_sha") != digest or not _package_present(files, package_rel):
+        package_rel = upload_package(files, log, digest)
+        package_uploaded = True
 
     ipynb = render_notebook(
+        vcores=sizing.get("notebook_vcores"),
         scale_factor=cfg.scale_factor,
         workspace_id=ws,
         lakehouse_id=lh["id"],
         lakehouse_name=lh["displayName"],
     )
     definition = notebook_definition(ipynb)
-    nb = _find(client.list(f"workspaces/{ws}/notebooks"), NOTEBOOK_NAME)
     if nb is None:
-        log(f"Creating notebook '{NOTEBOOK_NAME}'")
+        log(f"Creating notebook '{nb_name}'")
         client.post(
             f"workspaces/{ws}/notebooks",
             {
-                "displayName": NOTEBOOK_NAME,
-                "description": "Managed by brick_and_batch; do not edit.",
+                "displayName": nb_name,
+                "description": f"Managed by brick_and_batch for lakehouse {lh['displayName']}; do not edit.",
                 "definition": definition,
             },
         )
-        nb = _find(client.list(f"workspaces/{ws}/notebooks"), NOTEBOOK_NAME)
+        nb = _find(client.list(f"workspaces/{ws}/notebooks"), nb_name)
         if nb is None:
             raise InstallError("Notebook was not found after creating it.")
     elif existing is None or existing.get("notebook_ipynb_sha") != _sha(ipynb):
-        log(f"Updating notebook '{NOTEBOOK_NAME}'")
+        log(f"Updating notebook '{nb_name}'")
         client.post(f"workspaces/{ws}/notebooks/{nb['id']}/updateDefinition", {"definition": definition})
 
     schedules = client.list(f"workspaces/{ws}/items/{nb['id']}/jobs/{JOB_TYPE}/schedules")
-    wanted = _schedule_body(schedule_time)
     current = schedules[0] if schedules else None
     if current is None:
         log(f"Creating daily schedule at {schedule_time} ({TIME_ZONE})")
-        current = client.post(f"workspaces/{ws}/items/{nb['id']}/jobs/{JOB_TYPE}/schedules", wanted) or {}
+        body = _schedule_body(schedule_time)
+        current = client.post(f"workspaces/{ws}/items/{nb['id']}/jobs/{JOB_TYPE}/schedules", body) or {}
     elif current.get("configuration", {}).get("times") != [schedule_time] or not current.get("enabled", True):
         log(f"Updating schedule to {schedule_time}")
-        client.patch(f"workspaces/{ws}/items/{nb['id']}/jobs/{JOB_TYPE}/schedules/{current['id']}", wanted)
+        client.patch(
+            f"workspaces/{ws}/items/{nb['id']}/jobs/{JOB_TYPE}/schedules/{current['id']}",
+            _schedule_body(schedule_time),
+        )
 
     config_json = {
         **cfg.to_json(),
+        # written by the first run (runner._check_world); a reinstall must keep them
+        **{k: existing[k] for k in RUN_KEYS if existing and k in existing},
+        **sizing,
         "package_version": __version__,
+        "package_sha": digest,
+        "package_path": package_rel,
         "workspace_id": ws,
         "lakehouse_id": lh["id"],
         "lakehouse_name": lh["displayName"],
         "notebook_id": nb["id"],
+        "notebook_name": nb_name,
         "schedule_id": current.get("id"),
         "schedule_time": schedule_time,
         "notebook_ipynb_sha": _sha(ipynb),
@@ -201,32 +336,37 @@ def install(
     if changed:
         config_json["installed_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
         files.write_text(f"{STATE}/config.json", json.dumps(config_json, indent=2, sort_keys=True))
+        old_rel = (existing or {}).get("package_path")
+        if old_rel and old_rel != package_rel and not active:
+            files.remove(old_rel)  # nothing runs from it any more
     else:
         log("Already installed with these parameters; nothing changed.")
 
     job = None
-    if run_now:
+    if run_now and active:
+        log(f"A run of '{nb_name}' is already queued or in progress; not starting another one.")
+    elif run_now:
         job = client.post(
             f"workspaces/{ws}/items/{nb['id']}/jobs/instances?jobType={JOB_TYPE}", None, wait=False
         )
         log(
-            f"Seed run started. Follow it in the Monitoring hub (notebook '{NOTEBOOK_NAME}'). "
+            f"Seed run started. Follow it in the Monitoring hub (notebook '{nb_name}'). "
             f"The first run generates history from {cfg.history_start_date} and can take a while."
         )
     return {
         "workspace_id": ws,
         "lakehouse_id": lh["id"],
         "notebook_id": nb["id"],
+        "notebook_name": nb_name,
         "schedule_id": current.get("id"),
-        "package_uploaded": package_rel is not None,
+        "package_uploaded": package_uploaded,
         "changed": changed,
         "job": job,
+        "run_in_progress": bool(active),
     }
 
 
 def _sha(text: str) -> str:
-    import hashlib
-
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
@@ -241,13 +381,20 @@ def _mount_config() -> dict[str, Any]:
         return json.load(f)
 
 
+PARALLEL_FROM_SCALE = 10  # below, one process is faster than slices
+
+
 def run(
     until: dt.date | str | None = None,
     time_budget_minutes: float | None = 100,
     max_days: int | None = None,
     refresh_sql_endpoint: bool = True,
+    workers: int | None = None,
 ) -> dict[str, Any]:
-    """Generate every missing day up to ``until`` (default: yesterday). Used by the managed notebook."""
+    """Generate every missing day up to ``until`` (default: yesterday). Used by the managed notebook.
+
+    ``workers``: processes that simulate the companies in parallel; by default every vCore of the
+    notebook from scale factor 10 on (decided at the seed run; see runner.slices)."""
     from brick_and_batch.runner.runner import run as run_generator
 
     cfg = _mount_config()
@@ -256,8 +403,17 @@ def run(
     target = OneLakeTarget(
         cfg["workspace_id"], cfg["lakehouse_id"], runtime.default_lakehouse_mount() or "/lakehouse/default"
     )
+    if workers is None:
+        workers = cfg.get("workers")
+    if workers is None:
+        workers = (os.cpu_count() or 1) if float(cfg.get("scale_factor", 1)) >= PARALLEL_FROM_SCALE else 1
     result = run_generator(
-        target, None, until=until or None, time_budget_minutes=time_budget_minutes, max_days=max_days
+        target,
+        None,
+        until=until or None,
+        time_budget_minutes=time_budget_minutes,
+        max_days=max_days,
+        workers=workers,
     ).to_json()
     if refresh_sql_endpoint and result.get("days_generated"):
         result["sql_endpoint_refresh"] = refresh_sql_metadata(cfg["workspace_id"], cfg["lakehouse_id"])
@@ -307,24 +463,26 @@ def uninstall(
     lakehouse_name: str = "BrickAndBatch",
     *,
     client: FabricClient | None = None,
+    workspace_id: str | None = None,
     log: Callable[[str], None] = print,
 ) -> dict[str, Any]:
-    """Remove the schedule and the managed notebook (and the lakehouse when asked). Idempotent."""
+    """Remove the schedule and the managed notebook of one lakehouse (and the lakehouse when asked).
+    Idempotent."""
     client = client or FabricClient()
-    ws = runtime.workspace_id()
+    ws = workspace_id or runtime.workspace_id()
     removed = []
-    nb = _find(client.list(f"workspaces/{ws}/notebooks"), NOTEBOOK_NAME)
+    lh = _find(client.list(f"workspaces/{ws}/lakehouses"), lakehouse_name)
+    nb_name = notebook_name(lh["displayName"] if lh else lakehouse_name)
+    nb = _find(client.list(f"workspaces/{ws}/notebooks"), nb_name)
     if nb is not None:
         for s in client.list(f"workspaces/{ws}/items/{nb['id']}/jobs/{JOB_TYPE}/schedules"):
             client.delete(f"workspaces/{ws}/items/{nb['id']}/jobs/{JOB_TYPE}/schedules/{s['id']}")
             removed.append(f"schedule {s['id']}")
         client.delete(f"workspaces/{ws}/notebooks/{nb['id']}")
-        removed.append(f"notebook {NOTEBOOK_NAME}")
-    if delete_lakehouse:
-        lh = _find(client.list(f"workspaces/{ws}/lakehouses"), lakehouse_name)
-        if lh is not None:
-            client.delete(f"workspaces/{ws}/lakehouses/{lh['id']}")
-            removed.append(f"lakehouse {lakehouse_name}")
+        removed.append(f"notebook {nb_name}")
+    if delete_lakehouse and lh is not None:
+        client.delete(f"workspaces/{ws}/lakehouses/{lh['id']}")
+        removed.append(f"lakehouse {lakehouse_name}")
     log("Removed: " + (", ".join(removed) if removed else "nothing (not installed)"))
     return {"removed": removed}
 
@@ -361,7 +519,6 @@ def upgrade(
     lakehouse_name: str = "BrickAndBatch",
     *,
     reset: bool = False,
-    allow_world_change: bool = False,
     client: FabricClient | None = None,
     files_factory: Callable[[str, str], LakehouseFiles] | None = None,
     workspace_id: str | None = None,
@@ -370,48 +527,33 @@ def upgrade(
     """Switch an installation to the package version imported in this notebook.
 
     Install the new wheel first (``%pip install --no-deps <wheel>``), then call ``upgrade()``.
-    A change of ``WORLD_VERSION`` changes generated data and is refused unless ``reset=True``
-    (start over) or ``allow_world_change=True`` (keep history, new days follow the new world).
+    A change of ``WORLD_VERSION`` changes generated data, including the master data of rows that
+    already exist, so it is refused unless ``reset=True`` (start over with the same parameters).
     """
     client = client or FabricClient()
     ws = workspace_id or runtime.workspace_id()
-    lh, cfg, files = _state_for(lakehouse_name, client, ws, files_factory)
+    _, cfg, _ = _state_for(lakehouse_name, client, ws, files_factory)
     if cfg is None:
         raise InstallError("Not installed; run install() first.")
-    if int(cfg.get("world_version", 0)) != WORLD_VERSION and not (reset or allow_world_change):
+    if int(cfg.get("world_version", 0)) != WORLD_VERSION and not reset:
         raise InstallError(
-            f"Package {__version__} has world version {WORLD_VERSION}; the installation has {cfg.get('world_version')}. "
-            "Upgrading changes generated data: pass reset=True to start over or allow_world_change=True to continue."
+            f"Package {__version__} has world version {WORLD_VERSION}; the installation has "
+            f"{cfg.get('world_version')}. A new world version changes generated data: pass reset=True to "
+            "start over with the same parameters, or keep using the installed package."
         )
-    if reset:
-        return install(
-            scale_factor=cfg["scale_factor"],
-            history_start_date=cfg["history_start_date"],
-            seed=cfg["seed"],
-            dirty_data_rate=cfg["dirty_data_rate"],
-            lakehouse_name=lakehouse_name,
-            schedule_time=cfg.get("schedule_time", "02:00"),
-            reset=True,
-            client=client,
-            files_factory=files_factory,
-            workspace_id=ws,
-            log=log,
-        )
-    upload_package(files, log)
-    cfg["package_version"] = __version__
-    cfg["world_version"] = WORLD_VERSION
-    files.write_text(f"{STATE}/config.json", json.dumps(cfg, indent=2, sort_keys=True))
-    nb = _find(client.list(f"workspaces/{ws}/notebooks"), NOTEBOOK_NAME)
-    if nb is not None:
-        ipynb = render_notebook(
-            scale_factor=cfg["scale_factor"],
-            workspace_id=ws,
-            lakehouse_id=lh["id"],
-            lakehouse_name=lh["displayName"],
-        )
-        client.post(
-            f"workspaces/{ws}/notebooks/{nb['id']}/updateDefinition",
-            {"definition": notebook_definition(ipynb)},
-        )
+    result = install(
+        scale_factor=cfg["scale_factor"],
+        history_start_date=cfg["history_start_date"],
+        seed=cfg["seed"],
+        dirty_data_rate=cfg["dirty_data_rate"],
+        lakehouse_name=lakehouse_name,
+        schedule_time=cfg.get("schedule_time"),
+        run_now=reset,
+        reset=reset,
+        client=client,
+        files_factory=files_factory,
+        workspace_id=ws,
+        log=log,
+    )
     log(f"Upgraded to {__version__} (world version {WORLD_VERSION}).")
-    return {"package_version": __version__, "world_version": WORLD_VERSION}
+    return {**result, "package_version": __version__, "world_version": WORLD_VERSION}

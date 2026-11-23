@@ -133,7 +133,7 @@ Sales opportunities (construction and renovation projects); about 30% are won. W
 |---|---|---|---|---|---|
 | `opportunity_id` | int64 | no |  |  | Surrogate key. |
 | `opportunity_guid` | string | no |  |  | Record GUID. |
-| `name` | string | no |  | dirty: whitespace, case | Opportunity name. |
+| `name` | string | no |  | dirty: whitespace, case | Opportunity (project) name; the ERP project-site address and orders carry the same name. |
 | `account_id` | int64 | no | → `crm.account` |  | Account. |
 | `contact_id` | int64 | yes | → `crm.contact` |  | Main contact. |
 | `origin_lead_id` | int64 | yes | → `crm.lead` |  | Originating lead. |
@@ -164,7 +164,7 @@ Quotes for opportunities (1-3 revisions).
 |---|---|---|---|---|---|
 | `quote_id` | int64 | no |  |  | Surrogate key. |
 | `quote_guid` | string | no |  |  | Record GUID. |
-| `quote_number` | string | no |  |  | Quote number (QUO-<yy>-<seq>); revisions share the number. |
+| `quote_number` | string | no |  |  | Quote number (QUO-<country>-<yy>-<seq>, yy = year of the first quote); revisions share the number. |
 | `revision_number` | int32 | no |  |  | Revision. |
 | `opportunity_id` | int64 | no | → `crm.opportunity` |  | Opportunity. |
 | `account_id` | int64 | no | → `crm.account` |  | Account. |
@@ -172,7 +172,7 @@ Quotes for opportunities (1-3 revisions).
 | `currency` | string | no | codes: `currency` |  | Currency. |
 | `total_amount` | decimal128(18, 2) | no |  |  | Quote total excl. VAT. |
 | `valid_until` | date32[day] | no |  |  | Valid until. |
-| `statecode` | int32 | no | option set: `quote_statecode` | updated | Draft, active, won or closed. |
+| `statecode` | int32 | no | option set: `quote_statecode` | updated | Active while the opportunity is open; won or closed (lost, revised) with it. |
 | `statuscode` | int32 | no | option set: `quote_statuscode` | updated | Status reason. |
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
@@ -228,6 +228,7 @@ Field-rep activities (visits, calls, emails) regarding an account, contact or op
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## crm.loyalty_account
 
@@ -272,6 +273,7 @@ Loyalty points: earned on store receipts (1 point per EUR-equivalent, synced the
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## crm.option_set_value
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 
@@ -20,7 +21,8 @@ from brick_and_batch.world.geo import COUNTRIES, COUNTRY_CODES
 from brick_and_batch.world.people import addresses, place_lists
 
 DYNAMIC_FROM_YEAR = 2025
-HORIZON_YEAR = 2075
+HORIZON_YEAR = 2075  # store openings and closures are planned up to this year
+LAST_DAY = dt.date(HORIZON_YEAR, 12, 31)
 ANNOUNCE_DAYS = 183
 CLEARANCE_DAYS = 28
 DC_NUMBER = 900
@@ -50,11 +52,15 @@ class Network:
     def size(self) -> int:
         return int(self.warehouse_id.size)
 
+    # warehouses of the companies a slice simulates (None: all); see sim.slices
+    active: np.ndarray | None = None
+
     def open_mask(self, day: int) -> np.ndarray:
-        return (self.opened <= day) & (day < self.closed)
+        m = (self.opened <= day) & (day < self.closed)
+        return m if self.active is None else m & self.active
 
     def stores(self) -> np.ndarray:
-        return np.nonzero(~self.is_dc)[0]
+        return np.nonzero(~self.is_dc if self.active is None else ~self.is_dc & self.active)[0]
 
 
 FAR_FUTURE = dt.date(9999, 12, 31).toordinal()
@@ -164,6 +170,20 @@ def build_network(seed: int, store_scale: float = 1.0) -> Network:
         registers=registers,
         traffic=traffic,
     )
+
+
+def first_day_with_stores(network: Network) -> dt.date:
+    """The first day on which every company has an open store (the base network opens stores
+    from 1998 on; a company without a store cannot register customers or convert prospects)."""
+    stores = ~network.is_dc
+    firsts = [int(network.opened[stores & (network.company == c)].min()) for c in np.unique(network.company)]
+    return dt.date.fromordinal(max(firsts))
+
+
+@lru_cache(maxsize=16)
+def earliest_day(seed: int, store_scale: float = 1.0) -> dt.date:
+    """:func:`first_day_with_stores` of the network of a seed (cached; the network is small)."""
+    return first_day_with_stores(build_network(seed, store_scale))
 
 
 def traffic_factor(network: Network, day: int) -> np.ndarray:

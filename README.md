@@ -43,7 +43,7 @@ Europe/Amsterdam) and starts the seed run. See [Getting started](docs/getting-st
 |-----------|---------|---|
 | `seed` | `42` | Same seed and parameters give identical data. |
 | `scale_factor` | `1` | ~3,000 sales a day at 1; tiers 1 / 10 / 100 / 1000, up to 200,000. |
-| `history_start_date` | Jan 1, two years ago | First day of generated history. |
+| `history_start_date` | Jan 1, two years ago (30 days above SF 1,000) | First day of generated history. |
 | `dirty_data_rate` | `0.01` | 0 = clean … 1 = lots of garbage. |
 
 ## Scale and runtimes

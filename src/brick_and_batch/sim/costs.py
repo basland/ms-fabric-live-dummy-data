@@ -29,6 +29,7 @@ from brick_and_batch.world.world import World
 GROUP = "costs"
 EU_FREIGHT, OVERSEAS_FREIGHT = 1.03, 1.08
 STD_COST_DAY = (12, 20)
+PRICE_NOTICE_DAYS = 30
 
 
 def supplier_currency(world: World) -> np.ndarray:
@@ -89,11 +90,25 @@ def unit_cost_eur(ctx: Context, company: int, products: np.ndarray) -> np.ndarra
     return out
 
 
+def _announced_price_changes(day: dt.date, first: bool) -> list[dt.date]:
+    """Effective dates (1st of a month) of supplier price changes entered today."""
+    if not first:
+        eff = day + dt.timedelta(days=PRICE_NOTICE_DAYS)
+        return [eff] if eff.day == 1 else []
+    out = []
+    eff = (day.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+    while eff - dt.timedelta(days=PRICE_NOTICE_DAYS) <= day:
+        out.append(eff)
+        eff = (eff.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+    return out
+
+
 def daily(ctx: Context) -> None:
     world, day, d = ctx.world, ctx.day, ctx.ordinal
     cat = world.catalog
     g = ctx.state.group(GROUP) or _init(ctx)
     prices = ctx.state.group(PRICE_GROUP)
+    first = "costs_through" not in ctx.state.meta  # the first simulated day
 
     # pending become current
     due = np.nonzero(g["pfrom"] == d)[0]
@@ -107,7 +122,6 @@ def daily(ctx: Context) -> None:
     # new products: cost from the net central price and the target margin
     new = np.nonzero((prices["row0"] > 0) & (g["row"] == 0) & (g["pfrom"] == 0))[0]
     if new.size:
-        first = "costs_through" not in ctx.state.meta
         net_eur = prices["cur0"][new] / 1.21
         cur = supplier_currency(world)[cat.supplier[new]]
         rate = np.array([planning_rate(ctx.seed, str(c), day.year) for c in cur])
@@ -118,9 +132,9 @@ def daily(ctx: Context) -> None:
         g["row"][new] = _emit(ctx, new, units, vf, created_day)
         g["cost"][new] = units
 
-    # supplier price changes: 1-2 per supplier and year, effective on the 1st of a month
-    eff_date = day + dt.timedelta(days=30)
-    if eff_date.day == 1:
+    # supplier price changes: 1-2 per supplier and year, effective on the 1st of a month and
+    # announced 30 days ahead (on the first day also those announced earlier and still ahead)
+    for eff_date in _announced_price_changes(day, first):
         n_sup = len(cat.supplier_info)
         sup = np.arange(n_sup)
         k = 1 + (keyed_unit(ctx.seed, "cost.changes", sup, eff_date.year) < 0.5)
@@ -132,6 +146,7 @@ def daily(ctx: Context) -> None:
                 changing[cat.supplier]
                 & (g["row"] > 0)
                 & (g["pfrom"] == 0)
+                & (cat.launch <= d)  # the current row is already valid (never valid_to < valid_from)
                 & (cat.discontinued > eff_date.toordinal())
             )[0]
             if sel.size:
@@ -154,7 +169,7 @@ def daily(ctx: Context) -> None:
                 g["pend"][sel] = units
                 g["pfrom"][sel] = eff
 
-    # standard cost: current year on the first day and for new products; next year on Dec 20
+    # standard cost: current year on the first day and for new products
     std = ctx.state.group("std_cost")
     if not std:
         ctx.state.set_group(
@@ -171,17 +186,24 @@ def daily(ctx: Context) -> None:
             has = std[f"n{c}"] > 0
             std[f"c{c}"][has] = std[f"n{c}"][has]
             std[f"n{c}"][:] = 0
-    first_day = "costs_through" not in ctx.state.meta
-    if first_day:
+    if first:
         prods = np.nonzero((g["row"] > 0) & (cat.discontinued > d))[0]
     else:
         prods = new if new.size else np.zeros(0, np.int64)
     if prods.size:
         for c, units in _standard_cost(ctx, prods, day.year, d).items():
             std[f"c{c}"][prods] = units
-    if (day.month, day.day) == STD_COST_DAY:
-        jan1 = dt.date(day.year + 1, 1, 1).toordinal()
+    # next year's standard cost: entered on Dec 20 (or on a first day after it) for all products,
+    # and for products created between then and the end of the year
+    jan1 = dt.date(day.year + 1, 1, 1).toordinal()
+    after_std_day = (day.month, day.day) > STD_COST_DAY
+    if (day.month, day.day) == STD_COST_DAY or (first and after_std_day):
         prods = np.nonzero((g["row"] > 0) & (cat.discontinued > jan1))[0]
+    elif after_std_day and new.size:
+        prods = new[cat.discontinued[new] > jan1]
+    else:
+        prods = np.zeros(0, np.int64)
+    if prods.size:
         for c, units in _standard_cost(ctx, prods, day.year + 1, d).items():
             std[f"n{c}"][prods] = units
     ctx.state.meta["costs_through"] = d

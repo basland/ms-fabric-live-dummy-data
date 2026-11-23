@@ -20,7 +20,7 @@ import numpy as np
 
 from brick_and_batch.core.clock import US_PER_SECOND
 from brick_and_batch.core.ids import allocate_ids
-from brick_and_batch.core.money import price_point
+from brick_and_batch.core.money import PRICE_POINT_STYLE
 from brick_and_batch.core.rng import keyed_unit
 from brick_and_batch.sim.context import Context
 from brick_and_batch.sim.fx import pricing_rate, quarter_of, quarter_start
@@ -42,10 +42,28 @@ def price_list_of_company(company: int) -> int:
     return company if company in PRICE_LISTS else 0
 
 
+def shelf_price(cents: np.ndarray, currency: str) -> np.ndarray:
+    """Nearest shelf price point, on a ladder that gets finer for low prices.
+
+    EUR/CHF/PLN/USD: x.x9 below 3, x.49 / x.99 below 10, x.99 above (0.99 x 1.03 stays 0.99
+    instead of jumping to 1.99). CZK/SEK: whole units below 30, ...4 / ...9 below 100, ...9
+    above. Rounding to the nearest point keeps prices within 8% of the calculated value (from one
+    unit in EUR, CHF and PLN and from ten units in CZK and SEK).
+    """
+    p = np.asarray(cents, dtype=np.int64)
+    if PRICE_POINT_STYLE.get(currency, "99") == "99":
+        step = np.where(p + 1 < 300, 10, np.where(p + 1 < 1000, 50, 100))
+        out = np.floor((p + 1) / step + 0.5).astype(np.int64) * step - 1
+        return np.maximum(out, 9)
+    step = np.where(p + 100 < 3000, 100, np.where(p + 100 < 10000, 500, 1000))
+    out = np.floor((p + 100) / step + 0.5).astype(np.int64) * step - 100
+    return np.where(p + 100 < 3000, np.maximum(np.floor(p / 100 + 0.5).astype(np.int64) * 100, 100), out)
+
+
 def central_price(world: World, products: np.ndarray, year: int, adhoc: np.ndarray) -> np.ndarray:
     cat = world.catalog
     eur = cat.base_price[products] * world.price_index(year)[cat.department[products]] * adhoc
-    return price_point(np.round(eur).astype(np.int64), "EUR")
+    return shelf_price(np.round(eur).astype(np.int64), "EUR")
 
 
 def local_price(world: World, lc: int, eur_cents: np.ndarray, year: int, quarter: int) -> np.ndarray:
@@ -53,7 +71,7 @@ def local_price(world: World, lc: int, eur_cents: np.ndarray, year: int, quarter
         return eur_cents
     c = COUNTRIES[COUNTRY_CODES[lc - 1]]
     rate = pricing_rate(world.seed, c.currency, year, quarter)
-    return price_point(np.round(eur_cents * c.price_level * rate).astype(np.int64), c.currency)
+    return shelf_price(np.round(eur_cents * c.price_level * rate).astype(np.int64), c.currency)
 
 
 def init_prices(world: World, state) -> None:
@@ -120,7 +138,8 @@ def _announce(
     """Future-dated change effective ``eff`` for the given lists (only where the price changes)."""
     g = ctx.state.group(GROUP)
     for lc, cents in new.items():
-        changed = cents != g[f"cur{lc}"][products]
+        # only rows valid before the change can be closed (never valid_to < valid_from)
+        changed = (cents != g[f"cur{lc}"][products]) & (g[f"vf{lc}"][products] < eff)
         p, c = products[changed], cents[changed]
         if not p.size:
             continue
@@ -132,6 +151,12 @@ def _announce(
     if adhoc is not None:
         g["padhoc"][products] = adhoc
         g["pfrom"][products] = eff
+
+
+def announced(day: dt.date, announce: dt.date, effective: dt.date, first: bool) -> bool:
+    """A change announced on ``announce`` is entered today: on that day, or on the first simulated
+    day when the announcement lies before it and the change is still ahead."""
+    return day == announce or (first and announce < day < effective)
 
 
 def daily(ctx: Context) -> None:
@@ -181,7 +206,7 @@ def daily(ctx: Context) -> None:
     active = (g["row0"] > 0) & (cat.discontinued > d)
 
     # 3. yearly update (all lists), announced Dec 15, effective Jan 1
-    if (day.month, day.day) == (12, 15):
+    if announced(day, dt.date(day.year, 12, 15), dt.date(day.year + 1, 1, 1), first):
         eff = dt.date(day.year + 1, 1, 1).toordinal()
         p = np.nonzero(active & (g["vf0"] < eff) & (g["pfrom"] == 0) & (cat.discontinued > eff))[0]
         eur = central_price(world, p, day.year + 1, g["adhoc"][p])
@@ -190,7 +215,7 @@ def daily(ctx: Context) -> None:
     # 4. quarterly local update (Q2-Q4), announced two weeks ahead
     for q in (2, 3, 4):
         start_q = quarter_start(day.year, q)
-        if day == start_q - dt.timedelta(days=14):
+        if announced(day, start_q - dt.timedelta(days=14), start_q, first):
             eff = start_q.toordinal()
             p = np.nonzero(active & (g["vf0"] < eff) & (g["pfrom"] == 0) & (cat.discontinued > eff))[0]
             _announce(
@@ -206,6 +231,7 @@ def daily(ctx: Context) -> None:
         pick = (
             rs.bernoulli(ADHOC_RATE / 300, cat.size)
             & active
+            & (g["vf0"] <= d)  # launched products only: their current row is already valid
             & (g["pfrom"] == 0)
             & (cat.discontinued > d + ADHOC_LEAD_DAYS)
         )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import posixpath
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -15,8 +16,11 @@ def onelake_root(workspace_id: str, lakehouse_id: str) -> str:
     return f"abfss://{workspace_id}@{ONELAKE_HOST}/{lakehouse_id}"
 
 
+TOKEN_REUSE_SECONDS = 10 * 60
+
+
 class OneLakeTarget(Target):
-    """Delta tables via abfss (fresh storage token per table operation); state via the
+    """Delta tables via abfss (a storage token reused for 10 minutes); state via the
     default-lakehouse mount (plain POSIX, same code path as a local run)."""
 
     kind = "onelake"
@@ -38,12 +42,16 @@ class OneLakeTarget(Target):
                 return get_token("storage")
 
         self.token_provider = token_provider
+        self._token: tuple[str, float] | None = None
 
     def table_uri(self, schema: str, table: str) -> str:
         return posixpath.join(onelake_root(self.workspace_id, self.lakehouse_id), "Tables", schema, table)
 
     def storage_options(self) -> dict[str, str]:
-        return {"bearer_token": self.token_provider(), "use_fabric_endpoint": "true"}
+        now = time.monotonic()
+        if self._token is None or now - self._token[1] > TOKEN_REUSE_SECONDS:
+            self._token = (self.token_provider(), now)
+        return {"bearer_token": self._token[0], "use_fabric_endpoint": "true"}
 
     @property
     def state_dir(self) -> Path:
@@ -79,6 +87,7 @@ class LakehouseFiles:
         self.fs.put(self.path(rel), text, True)
 
     def copy_local_dir(self, local: Path, rel: str) -> None:
+        """Copy the local folder ``local`` into Files/<rel> (it lands as Files/<rel>/<local.name>)."""
         self.fs.cp(f"file:{local}", self.path(rel), True)
 
     def remove(self, rel: str) -> None:

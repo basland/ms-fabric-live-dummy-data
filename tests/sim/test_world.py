@@ -5,9 +5,13 @@ import itertools
 import numpy as np
 import pytest
 
-from brick_and_batch.config import GeneratorConfig
+from brick_and_batch.config import ConfigError, GeneratorConfig, supported_days
+from brick_and_batch.core.ids import make_id
 from brick_and_batch.world.catalog import build_catalog
-from brick_and_batch.world.network import build_network
+from brick_and_batch.world.geo import COUNTRY_CODES
+from brick_and_batch.world.network import build_network, first_day_with_stores
+from brick_and_batch.world.people import business_names
+from brick_and_batch.world.world import MINI, World
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +64,26 @@ def test_garden_launches_in_spring(catalog):
     assert set(months) <= {2, 3}
 
 
+def test_reduced_vat_is_an_explicit_flag_per_subcategory(catalog):
+    """Only live plants, bulbs and seeds are sold at the reduced rate; names do not matter (C2)."""
+    reduced = {catalog.categories[s].name for s in np.unique(catalog.subcategory[catalog.reduced_vat])}
+    assert reduced == {
+        "Perennials",
+        "Shrubs & Hedging",
+        "Bulbs & Seeds",
+        "Indoor Plants",
+        "Fruit Trees & Climbers",
+    }
+    names = {catalog.categories[s].name for s in catalog.subcategories}
+    for standard in (
+        "LED Bulbs E27",
+        "Hedge Trimmers & Strimmers",
+        "Artificial Christmas Trees",
+        "Pots & Planters",
+    ):
+        assert standard in names and standard not in reduced
+
+
 def test_network():
     a, b = build_network(42), build_network(42)
     assert a.code == b.code and np.array_equal(a.opened, b.opened)
@@ -68,6 +92,51 @@ def test_network():
     assert 55 <= stores.sum() <= 66
     assert a.is_dc.sum() == 8
     assert len(set(a.code)) == a.size
+
+
+def test_history_start_is_checked_against_the_world():
+    """A start before every company has a store (or the range exists) is refused, so a run cannot
+    stop halfway on a company without a store (C8)."""
+    first, _ = supported_days(42)
+    net = build_network(42)
+    se = (~net.is_dc) & (net.company == 8)
+    assert first >= dt.date.fromordinal(int(net.opened[se].min())) == dt.date(2008, 4, 3)
+    assert first == max(dt.date(2009, 1, 1), first_day_with_stores(net))
+    GeneratorConfig(seed=42, history_start_date=first)
+    with pytest.raises(ConfigError, match="every company"):
+        GeneratorConfig(seed=42, history_start_date=first - dt.timedelta(days=1))
+    with pytest.raises(ConfigError, match="every company"):
+        GeneratorConfig(seed=123, history_start_date=dt.date(2010, 1, 1))  # first Swedish store 2011
+    # the mini world has fewer stores, so it starts later
+    with pytest.raises(ConfigError, match="every company"):
+        World(GeneratorConfig(seed=42, history_start_date=dt.date(2015, 1, 1)), MINI)
+    assert supported_days(42, MINI.store_scale)[0] > first
+
+
+def test_world_horizon_fails_clearly():
+    """Beyond the planned product launches the run stops with a clear message (C18)."""
+    _, last = supported_days(42)
+    assert last == dt.date(2040, 12, 31)
+    with pytest.raises(ConfigError, match="generated up to"):
+        GeneratorConfig(seed=42, history_start_date=last + dt.timedelta(days=1))
+    world = World(GeneratorConfig(seed=42, history_start_date=dt.date(2025, 12, 1)), MINI)
+    world.check_day(last)
+    with pytest.raises(RuntimeError, match="beyond the last day"):
+        world.check_day(last + dt.timedelta(days=1))
+
+
+def test_business_names_rarely_repeat():
+    """The business-name grammar is wide enough that names rarely repeat within a country (C13)."""
+    for i, country in enumerate(COUNTRY_CODES, start=1):
+        keys = make_id(i, np.arange(1, 2001))
+        names = business_names(42, country, keys)
+        counts = collections.Counter(names)
+        assert sum(counts[n] > 1 for n in names) / len(names) < 0.05, country
+        assert business_names(42, country, keys[:50]) == names[:50]
+    keys = make_id(3, np.arange(1, 20_001))
+    names = business_names(42, "DE", keys)
+    counts = collections.Counter(names)
+    assert sum(counts[n] > 1 for n in names) / len(names) < 0.06
 
 
 def test_reference_tables(mini_lakehouse):
@@ -118,10 +187,19 @@ def test_local_price_points(mini_lakehouse):
     lp = mini_lakehouse.table("erp.list_price").to_pylist()
     for r in lp:
         cents = int(r["unit_price"] * 100)
-        if r["currency_code"] in ("CZK", "SEK") and cents >= 1000:
-            assert cents % 1000 == 900
-        elif cents >= 100:
+        if r["currency_code"] in ("CZK", "SEK"):
+            if cents >= 10000:
+                assert cents % 1000 == 900
+            elif cents >= 2900:
+                assert cents % 500 == 400
+            else:
+                assert cents % 100 == 0
+        elif cents >= 999:
             assert cents % 100 == 99
+        elif cents >= 299:
+            assert cents % 50 == 49
+        else:
+            assert cents % 10 == 9
 
 
 def test_promotions(mini_lakehouse):

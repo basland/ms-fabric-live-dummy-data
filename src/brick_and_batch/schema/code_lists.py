@@ -145,6 +145,7 @@ CODE_LISTS: dict[str, list[tuple[str, str]]] = {
         ("SHIPPED", "Shipped"),
         ("CANCELLED", "Cancelled"),
         ("RECEIVED", "Returned goods received"),
+        ("DISPOSED", "Returned goods received and disposed of: the DC no longer stocks the product"),
     ],
     "carrier": [
         ("POSTNORD", "Nordic Parcel"),
@@ -192,6 +193,7 @@ CODE_LISTS: dict[str, list[tuple[str, str]]] = {
         ("T8", "Monthly operating expenses"),
         ("T9", "Opening balance"),
         ("T10", "Standard cost revaluation"),
+        ("T11", "Stock transfer between cost centers"),
     ],
 }
 

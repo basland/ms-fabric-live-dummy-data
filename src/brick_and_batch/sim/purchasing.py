@@ -2,12 +2,14 @@
 
 * On each supplier's order days, every DC orders products whose stock position (on hand + on
   order - reserved for transfers) is at or below the reorder point, up to the max level in
-  whole purchase units. One PO per DC and supplier; expected date from the supplier lead time.
+  whole purchase units and at least the supplier's minimum order quantity. One PO per DC and
+  supplier; expected date from the supplier lead time.
 * Deliveries arrive on the expected date (DC working days). 10% of lines arrive partially; the
   remainder stays on order and arrives 3-10 days later, unless cancelled (2%).
 * Each goods receipt is invoiced 0-10 days later at the agreed price; 5% of lines deviate by
   1-5%. VAT only for domestic suppliers.
-* Thursday payment run: invoices due within 7 days; 10% are paid late.
+* Thursday payment run (the next banking day when Thursday is a bank holiday): invoices due
+  within 7 days; 10% are paid late.
 """
 
 from __future__ import annotations
@@ -16,8 +18,9 @@ import datetime as dt
 
 import numpy as np
 
+from brick_and_batch.core.calendar import is_holiday, is_target_day, is_working_day
 from brick_and_batch.core.clock import US_PER_SECOND, local_instant
-from brick_and_batch.core.ids import allocate_ids_by_company, document_number
+from brick_and_batch.core.ids import allocate_ids_by_company, document_number, rank_in_group
 from brick_and_batch.core.money import div_round_half_up, line_amount, percent_of
 from brick_and_batch.core.rng import keyed_int, keyed_u64, keyed_unit
 from brick_and_batch.sim import inventory as inv
@@ -25,7 +28,7 @@ from brick_and_batch.sim.context import Context
 from brick_and_batch.sim.costs import GROUP as COST_GROUP
 from brick_and_batch.sim.fx import spot_rate
 from brick_and_batch.sim.master import company_id
-from brick_and_batch.sim.reference import supplier_ids, vat_units
+from brick_and_batch.sim.reference import min_order_quantity, supplier_ids, vat_units
 from brick_and_batch.sim.replenishment import next_dc_day
 from brick_and_batch.world.geo import COUNTRIES, COUNTRY_CODES
 
@@ -55,7 +58,10 @@ def _init(ctx: Context) -> None:
             "line_no": z32,
         },
     )
-    ctx.state.set_group(POH, {"id": z, "supplier": z, "company": z, "slot": z})
+    # "cancelled": a line of the PO had its remainder cancelled (the line may be gone from state)
+    ctx.state.set_group(
+        POH, {"id": z, "supplier": z, "company": z, "slot": z, "cancelled": np.zeros(0, bool)}
+    )
     ctx.state.set_group(APP, {"gr": z, "po": z, "supplier": z, "company": z, "day": z32})
     ctx.state.set_group(APL, {"gr": z, "gr_line": z, "product": z, "qty": z, "cost": z})
     ctx.state.set_group(
@@ -96,7 +102,7 @@ def order(ctx: Context) -> None:
         return
     factor = np.maximum(cat.purchase_factor[prods[idx]], 1) * 1000
     qty = np.ceil((g["max"][idx] - position[idx]) / factor).astype(np.int64) * factor
-    qty = np.maximum(qty, factor)
+    qty = np.maximum(qty, min_order_quantity(world, prods[idx]) * factor)
     g["on_order"][idx] += qty
     slot = slots[idx]
     supplier = cat.supplier[prods[idx]]
@@ -125,7 +131,7 @@ def order(ctx: Context) -> None:
     totals = np.bincount(inverse, weights=amount, minlength=u_keys.size).astype(np.int64)
     created = (
         local_instant(np.full(u_keys.size, d), np.full(u_keys.size, 21 * 3600))
-        + np.arange(u_keys.size) * US_PER_SECOND
+        + rank_in_group(po_comp) * US_PER_SECOND
     )
     cur = [sup[s]["currency"] for s in po_sup]
     ctx.out.add_rows(
@@ -193,14 +199,13 @@ def order(ctx: Context) -> None:
             "supplier": po_sup.astype(np.int64),
             "company": po_comp.astype(np.int64),
             "slot": po_slot.astype(np.int64),
+            "cancelled": np.zeros(po_ids.size, bool),
         },
     )
 
 
 def _receiving_day(country: str, day: int) -> int:
     date = dt.date.fromordinal(day)
-    from brick_and_batch.core.calendar import is_holiday
-
     if date.isoweekday() <= 6 and not is_holiday(country, date):
         return day
     return next_dc_day(country, day)
@@ -239,10 +244,10 @@ def receive(ctx: Context) -> None:
     lines["expected"][due] = np.where(
         (rest > 0) & ~cancel, [_receiving_day(c, int(x)) for c, x in zip(country, later)], 0
     )
-    # stock
+    # stock (two lines of one pair can arrive on the same day, so accumulate per pair)
     idx = inv.lookup(ctx, lines["key"][due])
     ok = idx >= 0
-    g["on_order"][idx[ok]] -= (got + np.where(cancel, rest, 0))[ok]
+    np.subtract.at(g["on_order"], idx[ok], (got + np.where(cancel, rest, 0))[ok])
     # goods receipts: one per PO with received quantity
     recv = got > 0
     po = lines["po"][due]
@@ -343,6 +348,10 @@ def receive(ctx: Context) -> None:
     np.logical_or.at(po_open, li, rem)
     np.logical_or.at(po_any, li, lines["received"][in_pos] > 0)
     np.logical_or.at(po_cancel, li, lines["cancelled"][in_pos] > 0)
+    # lines finished on earlier days are gone from state: the header remembers their cancellations
+    h_of_po = index_of(hdr["id"], pos)
+    po_cancel |= hdr["cancelled"][h_of_po]
+    hdr["cancelled"][h_of_po] = po_cancel
     po_status = np.where(
         po_open, np.where(po_any, "PARTIALLY_RECEIVED", "OPEN"), np.where(po_cancel, "CLOSED", "RECEIVED")
     )
@@ -367,7 +376,7 @@ def receive(ctx: Context) -> None:
 
 
 def _invoice_number(seed: int, supplier: int, year: int, seq: int) -> str:
-    style = int(keyed_u64(seed, "ap.number.style", supplier)[0] % 4)
+    style = int(keyed_u64(seed, "ap.number.style", supplier)[0]) % 4
     if style == 0:
         return f"INV-{year}-{seq:05d}"
     if style == 1:
@@ -414,7 +423,10 @@ def invoices(ctx: Context) -> None:
     due_day = d + terms
     numbers = []
     for s, _c in zip(supplier, company):
-        seq = int(ctx.state.counters.take(f"supinv:{int(s)}", 1)[0]) + 100 * int(s)
+        # the supplier numbers its invoices per customer company; interleaved into one unique series
+        seq = (
+            int(ctx.state.counters.take(f"supinv:{int(s)}:{int(_c)}", 1)[0]) * 8 + int(_c) - 1 + 100 * int(s)
+        )
         numbers.append(_invoice_number(ctx.seed, int(s), ctx.day.year, seq))
     created = local_instant(
         np.full(due.size, d), keyed_int(ctx.seed, "ap.time", 9 * 3600, 17 * 3600, inv_ids)
@@ -456,7 +468,8 @@ def invoices(ctx: Context) -> None:
             "modified_on": created[pos_in_due],
         },
     )
-    # payment day: first Thursday run that sees the invoice due within 7 days; 10% late
+    # payment day: first Thursday run that sees the invoice due within 7 days; 10% late. A run that
+    # falls on a bank holiday moves to the next banking day.
     late = keyed_unit(ctx.seed, "ap.late", inv_ids) < LATE_SHARE
     pay = []
     for i in range(due.size):
@@ -464,7 +477,7 @@ def invoices(ctx: Context) -> None:
         t = target + (3 - dt.date.fromordinal(target).weekday()) % 7  # next Thursday on/after target
         if late[i]:
             t += 7 * int(1 + keyed_int(ctx.seed, "ap.late.weeks", 0, 4, inv_ids[i])[0])
-        pay.append(t)
+        pay.append(banking_day(comp_country[i], t))
     cur_idx = np.array([["EUR", "USD"].index(c) if c in ("EUR", "USD") else 0 for c in cur])
     ctx.state.append_rows(
         APO,
@@ -483,11 +496,17 @@ def invoices(ctx: Context) -> None:
     ctx.state.set_group(APL, {k: v[~sel] for k, v in plines.items()})
 
 
+def banking_day(country: str, day: int) -> int:
+    """``day`` itself when banks settle (TARGET day and a working day in the country), else the next."""
+    while not (is_target_day(dt.date.fromordinal(day)) and is_working_day(country, dt.date.fromordinal(day))):
+        day += 1
+    return day
+
+
 def payment_run(ctx: Context) -> None:
+    """The weekly payment run (Thursday, or the next banking day after a holiday)."""
     _init(ctx)
     d = ctx.ordinal
-    if ctx.day.weekday() != 3:
-        return
     op = ctx.state.group(APO)
     due = np.nonzero(op["pay_day"] == d)[0]
     if not due.size:
@@ -505,9 +524,12 @@ def payment_run(ctx: Context) -> None:
     amount_cc = div_round_half_up(amount * rate_units, 1_000_000)
     ts = (
         local_instant(np.full(due.size, d), np.full(due.size, 11 * 3600))
-        + np.arange(due.size) * US_PER_SECOND
+        + rank_in_group(company) * US_PER_SECOND
     )
-    numbers = [f"PAY-{COUNTRY_CODES[int(c) - 1]}-{ctx.day:%y%m%d}-{i + 1:04d}" for i, c in enumerate(company)]
+    numbers = [
+        f"PAY-{COUNTRY_CODES[int(c) - 1]}-{ctx.day:%y%m%d}-{int(i) + 1:04d}"
+        for i, c in zip(rank_in_group(company), company)
+    ]
     ctx.out.add_rows(
         "erp.supplier_payment",
         {

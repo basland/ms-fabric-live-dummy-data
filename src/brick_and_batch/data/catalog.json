@@ -17459,6 +17459,7 @@
             {
               "code": "D14C01S01",
               "name": "Perennials",
+              "reduced_vat": true,
               "uom": "piece",
               "purchase_uom": "pallet",
               "purchase_uom_factor": 120,
@@ -17508,6 +17509,7 @@
             {
               "code": "D14C01S02",
               "name": "Shrubs & Hedging",
+              "reduced_vat": true,
               "uom": "piece",
               "purchase_uom": "pallet",
               "purchase_uom_factor": 50,
@@ -17557,6 +17559,7 @@
             {
               "code": "D14C01S03",
               "name": "Bulbs & Seeds",
+              "reduced_vat": true,
               "uom": "pack",
               "purchase_uom": "pack",
               "purchase_uom_factor": 24,
@@ -17610,6 +17613,7 @@
             {
               "code": "D14C01S04",
               "name": "Indoor Plants",
+              "reduced_vat": true,
               "season_profile": "flat",
               "uom": "piece",
               "purchase_uom": "pallet",
@@ -17660,6 +17664,7 @@
             {
               "code": "D14C01S05",
               "name": "Fruit Trees & Climbers",
+              "reduced_vat": true,
               "uom": "piece",
               "purchase_uom": "pallet",
               "purchase_uom_factor": 30,

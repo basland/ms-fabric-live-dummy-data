@@ -27,7 +27,12 @@ def test_arrow_schemas():
     for t in TABLES.values():
         schema = t.arrow_schema
         assert schema.names[0] == t.primary_key
-        assert schema.names[-3:] == ["created_on", "modified_on", "is_deleted"]
+        audit = ["created_on", "modified_on", "is_deleted"]
+        if t.partitioned:
+            assert schema.names[-4:] == [*audit, "partition_month"] and t.partition_by == ["partition_month"]
+            assert t.patch_schema.names[1] == "partition_month"
+        else:
+            assert schema.names[-3:] == audit
         for f in schema:
             if pa.types.is_timestamp(f.type):
                 assert f.type.tz == "UTC" and f.type.unit == "us"

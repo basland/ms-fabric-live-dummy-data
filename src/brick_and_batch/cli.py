@@ -45,6 +45,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument(
         "--time-budget", type=float, help="stop after the current chunk once this many minutes passed"
     )
+    p_run.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="processes that simulate the companies in parallel (decided at the first run; default 1)",
+    )
     p_run.add_argument("--world", choices=["full", "mini"], default="full", help=argparse.SUPPRESS)
 
     p_status = sub.add_parser("status", help="show parameters, progress and row counts")
@@ -84,6 +90,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             until=args.until,
             max_days=args.max_days,
             time_budget_minutes=args.time_budget,
+            workers=args.workers,
             **kwargs,
         )
         print(json.dumps(result.to_json(), indent=2))

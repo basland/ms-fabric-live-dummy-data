@@ -2,19 +2,21 @@
 
 The grammar (``data/catalog.json``) defines 15 departments > ~90 categories > ~400
 subcategories. Each subcategory has a sales unit, purchase unit, price range, relative SKU
-count and popularity, and name templates with slot lists. SKU names are drawn without
+count and popularity, name templates with slot lists and, for live plants, bulbs and seeds, the
+flag ``reduced_vat`` (sold at the reduced VAT rate of the country). SKU names are drawn without
 replacement from the template combinations, so names are unique within a subcategory.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import functools
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
-from brick_and_batch.core.ids import make_id, sku_numbers
+from brick_and_batch.core.ids import keyed_permutation, make_id, sku_numbers
 from brick_and_batch.core.money import price_point
 from brick_and_batch.core.rng import Stream, keyed_int, keyed_u64, keyed_unit
 from brick_and_batch.world import data
@@ -33,11 +35,13 @@ UOM_CODES = {
 SEASON_PROFILES = ("flat", "building", "garden", "heating", "winter", "christmas", "summer")
 TIER_PRICE = {"budget": 0.80, "value": 0.86, "mid": 1.00, "premium": 1.30}
 OWN_LABEL_SHARE = 0.18
-REDUCED_VAT_HINTS = ("plant", "seed", "bulb", "tree", "shrub", "flower", "hedge", "herb")
 OWN_LABEL = "Brick & Batch"
 LAUNCH_RATE = 0.08
 LAUNCH_FROM = 2020
-LAUNCH_HORIZON = 2040
+LAUNCH_HORIZON = 2040  # yearly launches are generated up to this year; the range shrinks after it
+LAST_DAY = dt.date(LAUNCH_HORIZON, 12, 31)
+BASE_LAUNCH_FROM = dt.date(2008, 1, 1)  # the range of 2020 was launched from 2008 to 2019
+FIRST_DAY = dt.date(2009, 1, 1)  # from here every department has a few thousand products (full world)
 LIFETIME_DAYS = 12.5 * 365.25
 DISCONTINUE_AFTER_DAYS = 120
 MARGIN = {"budget": 0.36, "value": 0.48, "mid": 0.39, "premium": 0.42}
@@ -101,6 +105,11 @@ class Catalog:
 
     def category_id(self, index: Any) -> np.ndarray:
         return make_id(0, np.asarray(index, dtype=np.int64) + 1)
+
+    @functools.cached_property
+    def uom_array(self) -> np.ndarray:
+        """Unit of measure per product as a numpy array (built once)."""
+        return np.array(self.uom)
 
 
 def _ean13(body12: str) -> str:
@@ -243,8 +252,8 @@ def build_catalog(
     launch_days, phase_out = _lifecycle(
         seed, idx, sku_target, np.array([categories[c].season for c in sub_of], dtype=np.int64)
     )
-    ean_body = keyed_int(seed, "product.ean", 0, 10**11, idx)
-    sub_names = [categories[c].name.lower() for c in sub_of]
+    ean_body = keyed_permutation(seed, "product.ean", idx, 10**11)  # unique EANs
+    reduced_by_sub = {ci: bool(s.get("reduced_vat", False)) for ci, s in zip(sub_idx, sub_specs)}
     return Catalog(
         categories=categories,
         departments=dept_idx,
@@ -268,7 +277,7 @@ def build_catalog(
         popularity=pop,
         season=np.array([categories[c].season for c in sub_of], dtype=np.int64),
         business_share=np.array([categories[c].business_share for c in sub_of]),
-        reduced_vat=np.array([any(h in nm for h in REDUCED_VAT_HINTS) for nm in sub_names]),
+        reduced_vat=np.array([reduced_by_sub[c] for c in sub_of], dtype=bool),
         launch=launch_days,
         phase_out=phase_out,
         discontinued=phase_out + DISCONTINUE_AFTER_DAYS,
@@ -307,7 +316,7 @@ def _lifecycle(
     )
     new_launch = first + np.floor(u * (last - first + 1)).astype(np.int64)
     base_launch = keyed_int(
-        seed, "product.launch", dt.date(2008, 1, 1).toordinal(), dt.date(2019, 12, 31).toordinal(), idx
+        seed, "product.launch", BASE_LAUNCH_FROM.toordinal(), dt.date(2019, 12, 31).toordinal(), idx
     )
     launch = np.where(base, base_launch, new_launch)
     life = np.floor(-np.log1p(-keyed_unit(seed, "product.lifetime", idx)) * LIFETIME_DAYS).astype(np.int64)
@@ -328,7 +337,7 @@ def _assign_suppliers(
         name = brand_names[b]
         if name == OWN_LABEL:
             cands = own_by_dept[dept_codes[d]]
-            out[k] = cands[int(pick[k] % len(cands))]
+            out[k] = cands[int(pick[k]) % len(cands)]
         else:
             out[k] = by_brand.get(name, own[0] if own else 0)
     return out

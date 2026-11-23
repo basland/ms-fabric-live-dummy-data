@@ -34,6 +34,7 @@ erDiagram
         string source_type
         int64 source_id
         string currency_code
+        int32 partition_month
     }
     erp_journal_entry_line {
         int64 journal_entry_line_id PK
@@ -46,6 +47,7 @@ erDiagram
         string transaction_currency_code
         decimal128_18_2 transaction_amount
         decimal128_18_6 exchange_rate
+        int32 partition_month
     }
     erp_company ||--o{ erp_cost_center : "company_id"
     erp_warehouse |o--o{ erp_cost_center : "warehouse_id"

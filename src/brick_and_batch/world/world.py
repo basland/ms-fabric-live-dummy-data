@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
+import hashlib
 from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
 
-from brick_and_batch.config import GeneratorConfig
+from brick_and_batch.config import GeneratorConfig, check_history_start
 from brick_and_batch.core.rng import keyed_unit
+from brick_and_batch.world import catalog as catalog_module
+from brick_and_batch.world import network as network_module
 from brick_and_batch.world.catalog import SEASON_PROFILES, Catalog, build_catalog
 from brick_and_batch.world.network import Network, build_network
 
@@ -80,6 +84,42 @@ class World:
         )
         self.network: Network = build_network(config.seed, spec.store_scale)
         self.year_index_cache: dict[int, np.ndarray] = {}
+        self.companies: tuple[int, ...] = tuple(range(1, 9))  # the companies simulated (a slice: fewer)
+        check_history_start(config.seed, config.history_start_date, spec.store_scale)
+        # product launches and store openings are planned up to these years
+        self.last_day = min(catalog_module.LAST_DAY, network_module.LAST_DAY)
+
+    def check_day(self, day: dt.date) -> None:
+        """Refuse a day beyond the planned world instead of letting the product range run dry."""
+        if day > self.last_day:
+            raise RuntimeError(
+                f"{day} is beyond the last day of the generated world ({self.last_day}): product launches "
+                "are planned up to then. A later package version extends the world."
+            )
+
+    def digest(self) -> str:
+        """SHA-256 over everything the world is built from (catalog and store network).
+
+        Stored in config.json at install and checked on every run: ids, prices and state arrays
+        are positional in the world, so a changed world (edited catalog data, other code) must
+        never continue an existing installation.
+
+        Floating-point arrays are hashed at float32 precision: their last bits differ between CPUs
+        and maths libraries (``log``/``exp``) without changing any generated row, and a runtime
+        update must not stop an installation."""
+        h = hashlib.sha256()
+        for obj in (self.catalog, self.network):
+            for f in dataclasses.fields(obj):
+                v = getattr(obj, f.name)
+                h.update(f.name.encode())
+                if isinstance(v, np.ndarray):
+                    if np.issubdtype(v.dtype, np.floating):
+                        v = v.astype(np.float32)
+                    h.update(str(v.dtype).encode())
+                    h.update(np.ascontiguousarray(v).tobytes())
+                else:
+                    h.update(repr(v).encode())
+        return h.hexdigest()
 
     # -- pricing --------------------------------------------------------------------------------
     BASE_YEAR = 2015

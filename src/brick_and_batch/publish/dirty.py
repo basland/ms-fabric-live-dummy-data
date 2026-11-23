@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 
 from brick_and_batch.core.ids import HEADROOM_START
 from brick_and_batch.core.rng import keyed_u64
@@ -134,7 +135,7 @@ def erp_number(s: str, r: int, seed_digits: int) -> str | None:
         return f" {s} "
     if k == 4:
         return None  # not filled in after all
-    return f"C{seed_digits % 9 + 1}{seed_digits % 1_000_000:06d}"  # a number that does not exist
+    return f"C{seed_digits % 8 + 1}-9{seed_digits % 1_000_000:06d}"  # a number that does not exist
 
 
 def country_text(s: str, r: int) -> str:
@@ -154,15 +155,22 @@ def apply(table: Table, data: pa.Table, seed: int, rate: float) -> pa.Table:
     for col in table.all_columns:
         if not col.dirty or col.name not in data.column_names or col.type not in ("text", "code"):
             continue
-        values = data.column(col.name).to_pylist()
-        changed = False
+        # decide the hit cells first; only those are converted to Python strings
+        plans = []
         for defect in col.dirty:
             if defect == "placeholder" and table.schema != "crm":
                 continue
             p = min(CAP, weight * SHARE[defect] * rate)
             hit = np.nonzero(_unit(seed, f"dirty.{defect}.{table.full_name}.{col.name}", pk) < p)[0]
-            if not hit.size:
-                continue
+            if hit.size:
+                plans.append((defect, hit))
+        if not plans:
+            continue
+        touched = np.unique(np.concatenate([h for _, h in plans]))
+        column = data.column(col.name).combine_chunks()
+        values = dict(zip(touched.tolist(), column.take(pa.array(touched)).to_pylist()))
+        changed = False
+        for defect, hit in plans:
             rnd = keyed_u64(seed, f"dirty.{defect}.how.{col.name}", pk[hit])
             for i, r in zip(hit.tolist(), (rnd % np.uint64(2**31)).astype(np.int64).tolist()):
                 v = values[i]
@@ -203,9 +211,15 @@ def apply(table: Table, data: pa.Table, seed: int, rate: float) -> pa.Table:
                     values[i] = v + NOISE[r % len(NOISE)]
                 changed = True
         if changed:
+            new = [values[i] for i in touched.tolist()]
             if not col.nullable:
-                values = [v if v is not None else "" for v in values]
-            data = data.set_column(data.column_names.index(col.name), col.name, pa.array(values, pa.string()))
+                new = [v if v is not None else "" for v in new]
+            mask = np.zeros(data.num_rows, bool)
+            mask[touched] = True
+            merged = pc.replace_with_mask(
+                column.cast(pa.string()), pa.array(mask), pa.array(new, pa.string())
+            )
+            data = data.set_column(data.column_names.index(col.name), col.name, merged)
     return data
 
 

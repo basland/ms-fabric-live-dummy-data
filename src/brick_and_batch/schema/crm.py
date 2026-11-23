@@ -139,7 +139,12 @@ OPPORTUNITY = define(
     [
         pk("opportunity_id", "Surrogate key."),
         guid("opportunity_guid"),
-        text("name", "Opportunity name.", nullable=False, dirty=("whitespace", "case")),
+        text(
+            "name",
+            "Opportunity (project) name; the ERP project-site address and orders carry the same name.",
+            nullable=False,
+            dirty=("whitespace", "case"),
+        ),
         fk("account_id", "crm.account", "Account."),
         fk("contact_id", "crm.contact", "Main contact.", nullable=True),
         fk("origin_lead_id", "crm.lead", "Originating lead.", nullable=True),
@@ -167,7 +172,11 @@ QUOTE = define(
     [
         pk("quote_id", "Surrogate key."),
         guid("quote_guid"),
-        code("quote_number", None, "Quote number (QUO-<yy>-<seq>); revisions share the number."),
+        code(
+            "quote_number",
+            None,
+            "Quote number (QUO-<country>-<yy>-<seq>, yy = year of the first quote); revisions share the number.",
+        ),
         col("revision_number", "int", "Revision.", nullable=False),
         fk("opportunity_id", "crm.opportunity", "Opportunity."),
         fk("account_id", "crm.account", "Account."),
@@ -175,7 +184,12 @@ QUOTE = define(
         code("currency", "currency", "Currency."),
         col("total_amount", "money", "Quote total excl. VAT.", nullable=False),
         col("valid_until", "date", "Valid until.", nullable=False),
-        opt("statecode", "quote_statecode", "Draft, active, won or closed.", mutable=True),
+        opt(
+            "statecode",
+            "quote_statecode",
+            "Active while the opportunity is open; won or closed (lost, revised) with it.",
+            mutable=True,
+        ),
         opt("statuscode", "quote_statuscode", "Status reason.", mutable=True),
     ],
     business_key=("quote_guid",),

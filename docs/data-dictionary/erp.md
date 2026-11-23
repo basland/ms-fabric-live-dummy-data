@@ -67,7 +67,7 @@ Additional delivery addresses of business customers (project sites).
 | `customer_address_id` | int64 | no |  |  | Surrogate key. |
 | `customer_id` | int64 | no | → `erp.customer` |  | Customer. |
 | `address_type` | string | no | codes: `address_type` |  | Address type. |
-| `name` | string | yes |  | dirty: case | Site name. |
+| `name` | string | yes |  | dirty: case | Site name (project sites: the name of the CRM opportunity). |
 | `street` | string | yes |  | dirty: typo, case | Street. |
 | `house_number` | string | yes |  |  | House number. |
 | `postal_code` | string | yes |  | dirty: format | Postal code. |
@@ -146,6 +146,7 @@ Journal entries derived from operational events by the nightly posting batch. Po
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.journal_entry_line
 
@@ -171,6 +172,7 @@ Journal entry lines in company currency, with the transaction-currency amount an
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.replenishment_rule
 
@@ -214,6 +216,7 @@ Stock ledger: every change of stock on hand. Store sales are aggregated per stor
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.transfer_order
 
@@ -238,6 +241,7 @@ Replenishment transfers from the country DC to its stores (never store to store 
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.transfer_order_line
 
@@ -258,6 +262,7 @@ Transfer order lines.
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.stock_count
 
@@ -279,6 +284,7 @@ Stock counts: stores count one subcategory twice a week, DCs one subcategory eve
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.stock_count_line
 
@@ -299,6 +305,7 @@ Stock count lines: book quantity, counted quantity and difference (posted as an 
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.company
 
@@ -603,6 +610,7 @@ Purchase orders of a country company for its DC (never for a store). Created on 
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.purchase_order_line
 
@@ -630,6 +638,7 @@ Purchase order lines. quantity_received and status are updated in place as goods
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.goods_receipt
 
@@ -651,6 +660,7 @@ Goods receipts at the DCs (one per purchase order and delivery).
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.goods_receipt_line
 
@@ -670,6 +680,7 @@ Goods receipt lines.
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.supplier_invoice
 
@@ -698,6 +709,7 @@ Supplier invoices (accounts payable), one per goods receipt, arriving 0-10 days 
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.supplier_invoice_line
 
@@ -720,6 +732,7 @@ Supplier invoice lines. Prices normally equal the agreement price; about 5% devi
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.supplier_payment
 
@@ -745,6 +758,7 @@ Payments to suppliers from the weekly Thursday payment run, in the invoice curre
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.code_list
 
@@ -895,6 +909,7 @@ Store receipts (point of sale). Stores sync their receipts to the ERP in a night
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.pos_transaction_line
 
@@ -921,6 +936,7 @@ Receipt lines.
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.pos_payment
 
@@ -939,10 +955,11 @@ Payments on receipts (one or more per receipt).
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.sales_order
 
-Webshop orders (the B2B portal is the webshop) and return orders. Private customers pay online when ordering; business customers with a credit account buy on invoice.
+Webshop orders (the B2B portal is the webshop) and return orders. Private customers authorise an online payment at checkout, captured when each shipment is invoiced; business customers with a credit account buy on invoice. Return orders carry negative amounts and quantities, like their credit notes.
 
 - **Grain:** One row per order.
 - **Primary key:** `sales_order_id`
@@ -977,6 +994,7 @@ Webshop orders (the B2B portal is the webshop) and return orders. Private custom
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.sales_order_line
 
@@ -1001,13 +1019,14 @@ Order lines. Shipped and cancelled quantities and the status are updated in plac
 | `vat_rate` | decimal128(9, 4) | no |  |  | VAT rate. |
 | `vat_amount` | decimal128(18, 2) | no |  |  | VAT included in the line amount. |
 | `promotion_id` | int64 | yes | → `erp.promotion` |  | Promotion that gave the discount, if any. |
-| `original_sales_order_line_id` | int64 | yes | → `erp.sales_order_line` |  | Returned line (return orders). |
+| `original_sales_order_line_id` | int64 | yes | → `erp.sales_order_line` |  | Returned line (return orders, whose quantities and amounts are negative). |
 | `quantity_shipped` | decimal128(18, 3) | no |  | updated | Quantity shipped so far (returns: received back). |
 | `quantity_cancelled` | decimal128(18, 3) | no |  | updated | Quantity cancelled. |
 | `status` | string | no | codes: `sales_order_line_status` | updated | Line status. |
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.shipment
 
@@ -1032,6 +1051,7 @@ Shipments (packing slips) from the DC: home deliveries and deliveries to the pic
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.shipment_line
 
@@ -1051,6 +1071,7 @@ Shipment lines.
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.sales_invoice
 
@@ -1084,6 +1105,7 @@ Sales invoices and credit notes (accounts receivable): one invoice per shipment,
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.sales_invoice_line
 
@@ -1108,6 +1130,7 @@ Invoice and credit note lines (net prices).
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## erp.customer_payment
 
@@ -1132,6 +1155,7 @@ Incoming customer payments and refunds, allocated to one invoice each (full or p
 | `created_on` | timestamp (UTC) | no |  |  | When the row was created in the source system (UTC). |
 | `modified_on` | timestamp (UTC) | no |  | updated | When the row was last changed in the source system (UTC). |
 | `is_deleted` | bool | no |  | updated | Soft-delete flag; rows are never physically deleted. |
+| `partition_month` | int32 | no |  |  | Technical: business month (yyyymm) in which the source system created the row. The table is partitioned on it; filter on it to read only the months you need. |
 
 ## Code lists
 
@@ -1189,7 +1213,7 @@ The same values are published in `erp.code_list`.
 
 **sales_order_status**: `CREATED` (Created, awaiting payment), `PAID` (Paid, awaiting picking), `ORDERED` (Ordered on invoice, awaiting picking), `PICKED` (Picked (partially) at the DC), `PARTIALLY_DELIVERED` (Partially delivered; remainder on backorder), `SHIPPED` (Shipped), `DELIVERED` (Delivered or collected), `INVOICED` (Fully delivered and invoiced), `CANCELLED` (Cancelled), `RETURN_REQUESTED` (Return requested), `RETURN_RECEIVED` (Return received and credited)
 
-**sales_order_line_status**: `OPEN` (Open), `BACKORDER` (Waiting for stock), `PARTIALLY_SHIPPED` (Partially shipped), `SHIPPED` (Shipped), `CANCELLED` (Cancelled), `RECEIVED` (Returned goods received)
+**sales_order_line_status**: `OPEN` (Open), `BACKORDER` (Waiting for stock), `PARTIALLY_SHIPPED` (Partially shipped), `SHIPPED` (Shipped), `CANCELLED` (Cancelled), `RECEIVED` (Returned goods received), `DISPOSED` (Returned goods received and disposed of: the DC no longer stocks the product)
 
 **carrier**: `POSTNORD` (Nordic Parcel), `EUROPARCEL` (EuroParcel), `FREIGHTLINE` (Freightline (pallets)), `OWN` (Own trucks)
 
@@ -1209,4 +1233,4 @@ The same values are published in `erp.code_list`.
 
 **cost_center_type**: `STORE` (Store), `DC` (Distribution centre), `HEAD_OFFICE` (Head office)
 
-**journal_type**: `T1` (Store day (sales, VAT, cost of sales)), `T2` (Webshop invoice, credit note or cost of sales), `T3` (Customer payment or refund), `T4` (Goods receipt), `T5` (Supplier invoice), `T6` (Supplier payment), `T7` (Stock differences and write-offs), `T8` (Monthly operating expenses), `T9` (Opening balance), `T10` (Standard cost revaluation)
+**journal_type**: `T1` (Store day (sales, VAT, cost of sales)), `T2` (Webshop invoice, credit note or cost of sales), `T3` (Customer payment or refund), `T4` (Goods receipt), `T5` (Supplier invoice), `T6` (Supplier payment), `T7` (Stock differences and write-offs), `T8` (Monthly operating expenses), `T9` (Opening balance), `T10` (Standard cost revaluation), `T11` (Stock transfer between cost centers)

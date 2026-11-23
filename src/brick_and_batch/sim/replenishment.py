@@ -14,13 +14,14 @@ import numpy as np
 
 from brick_and_batch.core.calendar import is_holiday, opening_hours
 from brick_and_batch.core.clock import US_PER_SECOND, local_instant
-from brick_and_batch.core.ids import allocate_ids_by_company, document_number
+from brick_and_batch.core.ids import allocate_ids_by_company, document_number, rank_in_group
 from brick_and_batch.core.rng import keyed_u64
 from brick_and_batch.sim import inventory as inv
 from brick_and_batch.sim.context import Context
 from brick_and_batch.sim.frame import Masked
 from brick_and_batch.sim.master import company_id
 from brick_and_batch.world.geo import COUNTRY_CODES
+from brick_and_batch.world.network import CLEARANCE_DAYS
 
 HDR, LINES = "to_hdr", "to_lines"
 
@@ -125,7 +126,13 @@ def review(ctx: Context) -> None:
     slots = inv.slot_of(g["key"])
     prods = inv.product_of(g["key"])
     is_store = ~net.is_dc[slots]
-    store_ok = is_store & (net.opened[slots] - inv.STORE_FILL_DAYS <= d) & (net.closed[slots] > d + 2)
+    # a closing store is no longer replenished once its clearance sale starts (transfers requested
+    # tonight arrive in the next days)
+    store_ok = (
+        is_store
+        & (net.opened[slots] - inv.STORE_FILL_DAYS <= d)
+        & (net.closed[slots] - CLEARANCE_DAYS > d + 1)
+    )
     position = g["on_hand"] + g["in_transit"]
     need = (
         store_ok
@@ -199,7 +206,7 @@ def review(ctx: Context) -> None:
     )
     created = (
         local_instant(np.full(stores_u.size, d), np.full(stores_u.size, 22 * 3600 + 1800))
-        + np.arange(stores_u.size) * US_PER_SECOND
+        + rank_in_group(net.company[stores_u]) * US_PER_SECOND
     )
     ctx.out.add_rows(
         "erp.transfer_order",

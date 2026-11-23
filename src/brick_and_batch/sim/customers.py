@@ -12,9 +12,17 @@ import datetime as dt
 import numpy as np
 
 from brick_and_batch.core.clock import US_PER_SECOND, local_instant
-from brick_and_batch.core.ids import Counters, allocate_ids, customer_number, seq_of_id
+from brick_and_batch.core.ids import (
+    ID_BLOCK,
+    Counters,
+    allocate_ids,
+    allocate_ids_by_company,
+    customer_number,
+    keyed_permutation,
+    seq_of_id,
+)
 from brick_and_batch.core.money import float_to_units
-from brick_and_batch.core.rng import Stream, keyed_int, keyed_u64, keyed_unit, keyed_weighted
+from brick_and_batch.core.rng import Stream, keyed_int, keyed_unit, keyed_weighted
 from brick_and_batch.schema.code_lists import CODE_LISTS
 from brick_and_batch.sim.context import Context
 from brick_and_batch.sim.frame import Masked
@@ -29,11 +37,44 @@ STATUS = ["ACTIVE", "DORMANT", "CLOSED"]
 SEGMENT_CHANGE_RATE = 0.02
 CLOSURE_RATE = 0.003
 DORMANT_DAYS = 730
+INITIAL_RECENCY_DAYS = 365  # mean days since the last purchase of an average initial customer
 PRIVATE, BUSINESS = 0, 1
 SEGMENTS = [c for c, _ in CODE_LISTS["customer_segment"]]
 TERMS = [c for c, _ in CODE_LISTS["payment_terms"]]
 BUSINESS_SHARE = 0.30
 YEARLY_GROWTH = 0.12
+# Customer base cap: at most a fifth of a country's population is a registered customer. Above the
+# cap (around scale factor 2,000 in Germany) more traffic means more visits per customer, not more
+# customers. Growth slows down from half the cap on.
+POPULATION_MILLIONS = {
+    "NL": 17.9,
+    "BE": 11.8,
+    "DE": 84.4,
+    "AT": 9.1,
+    "CH": 8.9,
+    "CZ": 10.9,
+    "PL": 36.7,
+    "SE": 10.6,
+}
+CAP_SHARE = 0.2
+INITIAL_CAP_SHARE = 0.5  # the initial base fills at most half the cap
+
+
+def customer_cap(company: int) -> int:
+    return int(POPULATION_MILLIONS[COUNTRY_CODES[company - 1]] * 1e6 * CAP_SHARE)
+
+
+def headroom(size: int, cap: int) -> float:
+    """1 below half the cap, falling to 0 at the cap."""
+    return float(np.clip(2.0 * (1.0 - size / cap), 0.0, 1.0)) if cap > 0 else 0.0
+
+
+def company_sizes(state: State) -> np.ndarray:
+    """Number of customers per company index (0..8)."""
+    g = state.group(GROUP)
+    return np.bincount(g["company"].astype(np.int64), minlength=9) if g else np.zeros(9, np.int64)
+
+
 MOVE_RATE = {PRIVATE: 0.08, BUSINESS: 0.03}
 CONTACT_CHANGE_RATE = 0.05
 
@@ -65,11 +106,21 @@ def _empty_group() -> dict[str, np.ndarray]:
 
 
 def _new_attributes(
-    world: World, company: int, ids: np.ndarray, created: np.ndarray, stores: np.ndarray, store_w: np.ndarray
+    world: World,
+    company: int,
+    ids: np.ndarray,
+    created: np.ndarray,
+    stores: np.ndarray,
+    store_w: np.ndarray,
+    forced_type: int | None = None,
 ) -> dict[str, np.ndarray]:
+    """Attributes of new customers; credit, terms, loyalty and segment follow the customer type."""
     seed = world.seed
     n = ids.size
-    ctype = (keyed_unit(seed, "customer.type", ids) < BUSINESS_SHARE).astype(np.int8)
+    if forced_type is None:
+        ctype = (keyed_unit(seed, "customer.type", ids) < BUSINESS_SHARE).astype(np.int8)
+    else:
+        ctype = np.full(n, forced_type, np.int8)
     seg_p = keyed_weighted(seed, "customer.segment.p", _PRIVATE_SEG, ids)
     seg_b = keyed_weighted(seed, "customer.segment.b", _BUSINESS_SEG, ids)
     has_credit = (ctype == BUSINESS) & (keyed_unit(seed, "customer.credit", ids) < 0.6)
@@ -126,12 +177,45 @@ def init_customers(world: World, state: State, counters: Counters) -> None:
     for company in range(1, 9):
         stores, w = _stores_open(world, company, start)
         n = round(world.spec.customers_per_store * stores.size * world.config.scale_factor)
+        n = min(n, int(customer_cap(company) * INITIAL_CAP_SHARE))
         if n == 0:
             continue
         rs = Stream(world.seed, "customer.initial", company)
         created = np.sort(start - 1 - np.floor(rs.exponential(n, 3 * 365)).astype(np.int64) % (8 * 365))
         ids = allocate_ids(counters, "customer", company, n)
-        state.append_rows(GROUP, _new_attributes(world, company, ids, created, stores, w))
+        attrs = _new_attributes(world, company, ids, created, stores, w)
+        # last purchase before the start: keyed recency, shorter for more active customers; those
+        # without a purchase in the last 24 months start dormant (as the daily rule would have it)
+        gap = (
+            -np.log1p(-keyed_unit(world.seed, "customer.recency", ids))
+            * INITIAL_RECENCY_DAYS
+            / attrs["weight"]
+        )
+        attrs["last_buy"] = np.maximum(created, start - 1 - np.floor(gap).astype(np.int64)).astype(np.int32)
+        attrs["status"] = np.where(attrs["last_buy"] < start + 1 - DORMANT_DAYS, 1, 0).astype(np.int8)
+        state.append_rows(GROUP, attrs)
+
+
+def render_addresses(world: World, g: dict[str, np.ndarray], idx: np.ndarray) -> dict[str, list]:
+    """Only the current address of state rows idx (same values as :func:`render`)."""
+    seed = world.seed
+    out: dict[str, list] = {k: [None] * idx.size for k in ("street", "house_number", "postal_code", "city")}
+    comp = g["company"][idx]
+    for company in np.unique(comp):
+        sel = np.nonzero(comp == company)[0]
+        k = g["name_key"][idx][sel]
+        biz = g["type"][idx][sel] == BUSINESS
+        a = people.addresses(
+            seed,
+            COUNTRY_CODES[int(company) - 1],
+            k,
+            g["addr_ver"][idx][sel],
+            industrial=biz & (keyed_unit(seed, "customer.ind", k) < 0.5),
+        )
+        for j, i in enumerate(sel):
+            out["street"][i], out["house_number"][i] = a.street[j], a.house_number[j]
+            out["postal_code"][i], out["city"][i] = a.postal_code[j], a.city[j]
+    return out
 
 
 def render(
@@ -169,26 +253,25 @@ def render(
         a = people.addresses(
             seed, c, k, g["addr_ver"][idx][sel], industrial=biz & (keyed_unit(seed, "customer.ind", k) < 0.5)
         )
-        bn = people.business_names(seed, c, k, a.city)
-        vat = people.vat_numbers(seed, c, k)
+        # business names and VAT numbers only for business rows (both are keyed per row)
+        bi = np.nonzero(biz)[0]
+        bn: list[str | None] = [None] * sel.size
+        vat: list[str | None] = [None] * sel.size
+        if bi.size:
+            for j, name, number in zip(
+                bi.tolist(),
+                people.business_names(seed, c, k[bi], [a.city[j] for j in bi.tolist()]),
+                people.vat_numbers(seed, c, k[bi]),
+            ):
+                bn[j], vat[j] = name, number
         cver = g["contact_ver"][idx][sel]
-        domains = [people.company_domain(b) if is_b else None for b, is_b in zip(bn, biz)]
-        mails = people.emails(
-            seed,
-            p.first_name,
-            p.last_name,
-            k,
-            cver,
-            [
-                d or f"{people.EMAIL_PROVIDERS[int(x) % 8]}.example"
-                for d, x in zip(domains, keyed_u64(seed, "customer.mailprov", k, cver) % 8)
-            ],
-        )
+        domains = [people.company_domain(b) if b is not None else None for b in bn]
+        mails = people.customer_emails(seed, p.first_name, p.last_name, k, cver, domains)  # same rule as CRM
         phones = people.phones(seed, c, k, cver)
         has_mail = keyed_unit(seed, "customer.has_email", k, cver) < np.where(biz, 0.97, 0.85)
         has_phone = keyed_unit(seed, "customer.has_phone", k, cver) < np.where(biz, 0.95, 0.75)
         has_vat = keyed_unit(seed, "customer.has_vat", k) < 0.9
-        card = keyed_int(seed, "customer.card", 10**9, 10**10, k)
+        card = loyalty_card_numbers(seed, ids[sel])
         loyal = g["loyalty"][idx][sel]
         for j, i in enumerate(sel):
             cols["first_name"][i] = p.first_name[j]
@@ -253,14 +336,59 @@ def patch(world: World, g: dict[str, np.ndarray], idx: np.ndarray, modified: np.
     return {k: full[k] for k in PATCH_COLUMNS}
 
 
+RENDER_BLOCK = 250_000  # initial customers rendered per block
+
+
 def emit_initial(ctx: Context) -> None:
     g = ctx.state.group(GROUP)
     if ctx.state.meta.get("customers_emitted"):
         return
-    idx = np.arange(ctx.state.size(GROUP))
-    if idx.size:
-        ctx.out.add_rows("erp.customer", render(ctx.world, g, idx))
+    n = ctx.state.size(GROUP)
+    for lo in range(0, n, RENDER_BLOCK):  # in blocks: the runner converts each to Arrow at once
+        ctx.out.add_rows("erp.customer", render(ctx.world, g, np.arange(lo, min(n, lo + RENDER_BLOCK))))
     ctx.state.meta["customers_emitted"] = True
+
+
+def loyalty_card_numbers(seed: int, ids: np.ndarray) -> np.ndarray:
+    """Unique 10-digit card numbers: a keyed bijection of company and customer number."""
+    ids = np.asarray(ids, dtype=np.int64)
+    x = (ids // ID_BLOCK - 1) * 10**9 + ids % ID_BLOCK
+    return 10**9 + keyed_permutation(seed, "customer.card", x, 9 * 10**9)
+
+
+def index_of_ids(state: State, ids: np.ndarray) -> np.ndarray:
+    """State index of each customer id (-1 when unknown, e.g. the guest customer).
+
+    Customers are only ever appended and ids are allocated per company in order, so a dense
+    sequence-number table per company maps ids to positions; it is extended with new rows only."""
+    g = state.group(GROUP)
+    n = state.size(GROUP)
+    built, tables = state.cache.get("customer_index", (0, {}))
+    if built > n:  # state was replaced
+        built, tables = 0, {}
+    if built < n:
+        new_ids = g["id"][built:n]
+        comp, seq = new_ids // ID_BLOCK, new_ids % ID_BLOCK
+        for c in np.unique(comp):
+            sel = np.nonzero(comp == c)[0]
+            t = tables.get(int(c), np.full(0, -1, np.int64))
+            top = int(seq[sel].max()) + 1
+            if top > t.size:
+                t = np.concatenate([t, np.full(max(top - t.size, t.size // 2), -1, np.int64)])
+            t[seq[sel]] = built + sel
+            tables[int(c)] = t
+        state.cache["customer_index"] = (n, tables)
+    ids = np.asarray(ids, dtype=np.int64)
+    out = np.full(ids.size, -1, np.int64)
+    comp, seq = ids // ID_BLOCK, ids % ID_BLOCK
+    for c in np.unique(comp):
+        t = tables.get(int(c))
+        if t is None:
+            continue
+        sel = np.nonzero(comp == c)[0]
+        ok = seq[sel] < t.size
+        out[sel[ok]] = t[seq[sel[ok]]]
+    return out
 
 
 def create(
@@ -273,24 +401,63 @@ def create(
     credit_eur: float | None = None,
     when: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Register new customers now (CRM prospects that buy, receipt claims). Returns state indexes."""
-    world, state = ctx.world, ctx.state
+    """Register new customers of one company now (CRM prospects that buy). Returns state indexes."""
     n = 1 if name_keys is None else int(np.asarray(name_keys).size)
-    ids = allocate_ids(state.counters, "customer", company, n)
-    stores = np.array([home_store], dtype=np.int64)
-    attrs = _new_attributes(world, company, ids, np.full(n, ctx.ordinal), stores, np.ones(1))
-    attrs["type"] = np.full(n, ctype, np.int8)
-    attrs["segment"] = np.where(
-        ctype == BUSINESS, keyed_weighted(world.seed, "customer.segment.b", _BUSINESS_SEG, ids), 0
-    ).astype(np.int8)
+    return create_many(
+        ctx,
+        np.full(n, company, np.int64),
+        ctype,
+        np.full(n, home_store, np.int64),
+        name_keys=name_keys,
+        loyalty=loyalty,
+        credit_eur=credit_eur,
+        when=when,
+    )
+
+
+def create_many(
+    ctx: Context,
+    companies: np.ndarray,
+    ctype: int,
+    home_stores: np.ndarray,
+    name_keys: np.ndarray | None = None,
+    loyalty: bool | None = None,
+    credit_eur: float | None = None,
+    when: np.ndarray | None = None,
+) -> np.ndarray:
+    """Register new customers now, one per row, in row order (ids per company in row order).
+
+    One call for a whole day's batch: identical to creating them one by one, without copying the
+    customer state per customer. Returns state indexes."""
+    world, state = ctx.world, ctx.state
+    companies = np.asarray(companies, dtype=np.int64)
+    n = companies.size
+    ids = allocate_ids_by_company(state.counters, "customer", companies)
+    attrs: dict[str, np.ndarray] = {}
+    for company in np.unique(companies):
+        sel = np.nonzero(companies == company)[0]
+        part = _new_attributes(
+            world,
+            int(company),
+            ids[sel],
+            np.full(sel.size, ctx.ordinal),
+            np.zeros(1, np.int64),
+            np.ones(1),
+            forced_type=ctype,
+        )
+        if credit_eur is not None:
+            rate = country_of_company(int(company)).pricing_rate
+            part["credit"] = np.full(sel.size, float_to_units(credit_eur * rate, 2))
+            part["terms"] = np.full(sel.size, 2, np.int8)
+        for k, v in part.items():
+            if k not in attrs:
+                attrs[k] = np.zeros(n, dtype=v.dtype)
+            attrs[k][sel] = v
+    attrs["home_store"] = np.asarray(home_stores, dtype=np.int64)
     if name_keys is not None:
         attrs["name_key"] = np.asarray(name_keys, dtype=np.int64)
     if loyalty is not None:
         attrs["loyalty"] = np.full(n, loyalty)
-    if credit_eur is not None:
-        rate = country_of_company(company).pricing_rate
-        attrs["credit"] = np.full(n, float_to_units(credit_eur * rate, 2))
-        attrs["terms"] = np.full(n, 2, np.int8)
     attrs["weight"] = np.where(attrs["type"] == BUSINESS, 3.0, 1.0)
     first = state.size(GROUP)
     state.append_rows(GROUP, attrs)
@@ -306,15 +473,22 @@ def create(
 def daily(ctx: Context) -> None:
     """New registrations, moves and contact changes."""
     world, state, day = ctx.world, ctx.state, ctx.ordinal
-    rs = ctx.stream("customer.daily")
     start = world.config.history_start_date.toordinal()
     new_idx = []
+    sizes = company_sizes(state)
     for company in range(1, 9):
+        rs = ctx.stream("customer.daily", company)  # one stream per company
         stores, w = _stores_open(world, company, day)
         if not stores.size:
             continue
         base = world.spec.customers_per_store * stores.size * world.config.scale_factor
-        lam = base * YEARLY_GROWTH / 365 * traffic_season(ctx.day)
+        lam = (
+            base
+            * YEARLY_GROWTH
+            / 365
+            * traffic_season(ctx.day)
+            * headroom(sizes[company], customer_cap(company))
+        )
         n = int(rs.poisson(lam, 1)[0])
         if n == 0:
             continue
@@ -334,10 +508,18 @@ def daily(ctx: Context) -> None:
     ctype = g["type"]
     existing = (g["created"] < day) & ~g["deleted"]
     move_p = np.where(ctype == BUSINESS, MOVE_RATE[BUSINESS], MOVE_RATE[PRIVATE]) / 365
-    moves = rs.bernoulli(move_p, n_all) & existing
-    contact = rs.bernoulli(CONTACT_CHANGE_RATE / 365, n_all) & existing
-    segment = rs.bernoulli(SEGMENT_CHANGE_RATE / 365, n_all) & existing
-    closure = rs.bernoulli(CLOSURE_RATE / 365, n_all) & existing & (g["status"] != 2)
+    moves, contact, segment, closure = (np.zeros(n_all, bool) for _ in range(4))
+    for company in np.unique(g["company"]):  # per company: one company's draws never shift another's
+        sel = np.nonzero(g["company"] == company)[0]
+        rs = ctx.stream("customer.changes", int(company))
+        moves[sel] = rs.bernoulli(move_p[sel], sel.size)
+        contact[sel] = rs.bernoulli(CONTACT_CHANGE_RATE / 365, sel.size)
+        segment[sel] = rs.bernoulli(SEGMENT_CHANGE_RATE / 365, sel.size)
+        closure[sel] = rs.bernoulli(CLOSURE_RATE / 365, sel.size)
+    moves &= existing
+    contact &= existing
+    segment &= existing
+    closure &= existing & (g["status"] != 2)
     # yearly credit review on the registration anniversary (business customers with credit)
     review = existing & (g["credit"] >= 0) & ((day - g["created"]) % 365 == 0)
     # dormancy after 24 months without purchases; reactivation on the next purchase

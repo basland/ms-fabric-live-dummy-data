@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from brick_and_batch.core.clock import US_PER_SECOND, local_instant
-from brick_and_batch.core.ids import allocate_ids_by_company
+from brick_and_batch.core.ids import allocate_ids_by_company, rank_in_group
 from brick_and_batch.core.rng import keyed_unit
 from brick_and_batch.sim.context import Context
 from brick_and_batch.sim.costs import standard_cost
@@ -236,7 +236,7 @@ def _add_pairs(ctx: Context, slots: np.ndarray, products: np.ndarray, opening: b
         if not opening
         else local_instant(np.full(slots.size, ctx.ordinal - 1), np.full(slots.size, 22 * 3600))
     )
-    created = created + (np.arange(slots.size) % 1000) * 1000
+    created = created + (rank_in_group(company) % 1000) * 1000
     ctx.out.add_rows(
         "erp.replenishment_rule",
         {
@@ -351,7 +351,9 @@ def maintain_pairs(ctx: Context) -> None:
     if not first:
         filling = stores[net.opened[stores] - STORE_FILL_DAYS == d]
         if filling.size:
-            prods = np.nonzero(active_prod & (cat.launch - STORE_LEAD_DAYS <= d))[0]
+            # also the products the weekly run already added elsewhere for the rest of the week
+            through = max(d, ctx.state.meta.get("inv_added_through", d))
+            prods = np.nonzero(active_prod & (cat.launch - STORE_LEAD_DAYS <= through))[0]
             _add_pairs(ctx, np.repeat(filling, prods.size), np.tile(prods, filling.size), False)
     # weekly write-offs (Mondays): discontinued products and closed stores
     g = group(ctx)

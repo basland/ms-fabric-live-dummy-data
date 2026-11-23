@@ -4,7 +4,8 @@
   loyalty account); existing members start with an opening adjustment.
 * Earn: 1 point per EUR-equivalent on store receipts, synced the next night (after a late store
   batch arrives). Members redeem 1,000 points for a voucher now and then.
-* January 1: points older than 24 months expire and tiers are recalculated from last year's points.
+* January 1 (except on the first simulated day): points older than 24 months expire and tiers are
+  recalculated from last year's points.
 * Claims: 1% of anonymous receipts are claimed 1-14 days later: the customer registers in the
   ERP, the receipt gets the customer id (overwriting update) and the points follow a night later.
 """
@@ -14,7 +15,13 @@ from __future__ import annotations
 import numpy as np
 
 from brick_and_batch.core.clock import US_PER_MINUTE, US_PER_SECOND, local_instant
-from brick_and_batch.core.ids import allocate_ids, guids
+from brick_and_batch.core.ids import (
+    allocate_ids_by_company,
+    company_of_id,
+    customer_number,
+    guids,
+    rank_in_group,
+)
 from brick_and_batch.core.rng import keyed_int, keyed_unit
 from brick_and_batch.sim import customers as cust
 from brick_and_batch.sim.context import Context
@@ -79,60 +86,44 @@ def enroll(ctx: Context) -> None:
     g = ctx.state.group(cust.GROUP)
     d = ctx.ordinal
     first = "loyalty_through" not in ctx.state.meta
-    eligible = g["loyalty"] & (g["type"] == cust.PRIVATE) & ~np.isin(g["id"], members["customer"])
-    due = eligible & ((g["created"] + 1 <= d) if first else (g["created"] + 1 == d))
-    idx = np.nonzero(due)[0]
+    # after the first day only customers registered yesterday qualify
+    cand = np.arange(g["id"].size) if first else np.nonzero(g["created"] == d - 1)[0]
+    eligible = (
+        g["loyalty"][cand] & (g["type"][cand] == cust.PRIVATE) & ~np.isin(g["id"][cand], members["customer"])
+    )
+    due = eligible & ((g["created"][cand] + 1 <= d) if first else True)
+    idx = cand[due]
     ctx.state.meta["loyalty_through"] = d
+    if first:
+        ctx.state.meta["loyalty_first_day"] = d
     if not idx.size:
         return
     n = idx.size
     company = g["company"][idx].astype(np.int64)
-    contacts = allocate_ids(ctx.state.counters, "crm.contact", 0, n)
-    accounts = allocate_ids(ctx.state.counters, "crm.loyalty_account", 0, n)
+    contacts = allocate_ids_by_company(ctx.state.counters, "crm.contact", company)
+    accounts = allocate_ids_by_company(ctx.state.counters, "crm.loyalty_account", company)
     sync_day = g["created"][idx].astype(np.int64) + 1
     ts = local_instant(sync_day, keyed_int(ctx.seed, "loyalty.sync.time", 3 * 3600, 4 * 3600, contacts))
-    first_name, last_name, email = [None] * n, [None] * n, [None] * n
-    for c in np.unique(company):
-        m = np.nonzero(company == c)[0]
-        k = g["name_key"][idx][m]
-        p = people.persons(ctx.seed, COUNTRY_CODES[int(c) - 1], k)
-        mails = people.emails(ctx.seed, p.first_name, p.last_name, g["id"][idx][m], 0)
-        for j, i in enumerate(m):
-            first_name[i], last_name[i], email[i] = p.first_name[j], p.last_name[j], mails[j]
     seq = g["id"][idx] % 10**11
-    ctx.out.add_rows(
-        "crm.contact",
-        {
-            "contact_id": contacts,
-            "contact_guid": guids(ctx.seed, "contact", contacts),
-            "first_name": first_name,
-            "last_name": last_name,
-            "email": email,
-            "erp_customer_number": [f"C{int(c)}{int(s):06d}" for c, s in zip(company, seq)],
-            "is_loyalty_member": np.ones(n, bool),
-            "statecode": np.zeros(n, np.int64),
-            "created_on": ts,
-            "modified_on": ts,
-        },
-    )
-    card = keyed_int(ctx.seed, "customer.card", 10**9, 10**10, g["id"][idx])
+    card = cust.loyalty_card_numbers(ctx.seed, g["id"][idx])
     opening = np.where(first, keyed_int(ctx.seed, "loyalty.opening", 0, 3000, accounts), 0)
     tier = np.where(opening >= 2500, 3, np.where(opening >= 800, 2, 1))
-    ctx.out.add_rows(
-        "crm.loyalty_account",
-        {
-            "loyalty_account_id": accounts,
-            "loyalty_account_guid": guids(ctx.seed, "loyalty_account", accounts),
-            "contact_id": contacts,
-            "card_number": [f"BB{int(x)}" for x in card],
-            "tier": tier,
-            "points_balance": opening,
-            "enrolled_on": sync_day,
-            "statecode": np.zeros(n, np.int64),
-            "created_on": ts + US_PER_SECOND,
-            "modified_on": ts + US_PER_SECOND,
-        },
-    )
+    for lo in range(0, n, BLOCK):  # day one: in blocks, each converted to Arrow at once
+        b = slice(lo, min(n, lo + BLOCK))
+        _emit_members(
+            ctx,
+            g,
+            idx[b],
+            company[b],
+            contacts[b],
+            accounts[b],
+            seq[b],
+            card[b],
+            opening[b],
+            tier[b],
+            sync_day[b],
+            ts[b],
+        )
     if first and (opening > 0).any():
         m = opening > 0
         _transactions(
@@ -160,12 +151,58 @@ def enroll(ctx: Context) -> None:
     )
 
 
+BLOCK = 250_000  # members rendered per block (day one enrols the whole existing base)
+
+
+def _emit_members(ctx, g, idx, company, contacts, accounts, seq, card, opening, tier, sync_day, ts) -> None:
+    n = idx.size
+    first_name, last_name, email = [None] * n, [None] * n, [None] * n
+    for c in np.unique(company):
+        m = np.nonzero(company == c)[0]
+        k = g["name_key"][idx][m]
+        p = people.persons(ctx.seed, COUNTRY_CODES[int(c) - 1], k)
+        # the e-mail the ERP has for the customer (same rule, name key and contact version)
+        mails = people.customer_emails(ctx.seed, p.first_name, p.last_name, k, g["contact_ver"][idx][m])
+        for j, i in enumerate(m.tolist()):
+            first_name[i], last_name[i], email[i] = p.first_name[j], p.last_name[j], mails[j]
+    ctx.out.add_rows(
+        "crm.contact",
+        {
+            "contact_id": contacts,
+            "contact_guid": guids(ctx.seed, "contact", contacts),
+            "first_name": first_name,
+            "last_name": last_name,
+            "email": email,
+            "erp_customer_number": customer_number(company, seq),
+            "is_loyalty_member": np.ones(n, bool),
+            "statecode": np.zeros(n, np.int64),
+            "created_on": ts,
+            "modified_on": ts,
+        },
+    )
+    ctx.out.add_rows(
+        "crm.loyalty_account",
+        {
+            "loyalty_account_id": accounts,
+            "loyalty_account_guid": guids(ctx.seed, "loyalty_account", accounts),
+            "contact_id": contacts,
+            "card_number": [f"BB{int(x)}" for x in card],
+            "tier": tier,
+            "points_balance": opening,
+            "enrolled_on": sync_day,
+            "statecode": np.zeros(n, np.int64),
+            "created_on": ts + US_PER_SECOND,
+            "modified_on": ts + US_PER_SECOND,
+        },
+    )
+
+
 def _transactions(ctx, accounts, ttype, points, dates, receipts, stores, ts) -> None:
     ctx.out.add_rows(
         "crm.loyalty_transaction",
         {
-            "loyalty_transaction_id": allocate_ids(
-                ctx.state.counters, "crm.loyalty_transaction", 0, accounts.size
+            "loyalty_transaction_id": allocate_ids_by_company(
+                ctx.state.counters, "crm.loyalty_transaction", company_of_id(accounts)
             ),
             "loyalty_account_id": accounts,
             "transaction_type": ttype,
@@ -202,7 +239,10 @@ def collect(ctx: Context) -> None:
             },
         )
     anon = ~sales["identified"] & (sales["release"] == d)
-    claim = anon & (keyed_unit(ctx.seed, "loyalty.claim", ids) < CLAIM_SHARE)
+    sizes = cust.company_sizes(ctx.state)
+    room = np.array([cust.headroom(sizes[c], cust.customer_cap(c)) if c else 0.0 for c in range(9)])
+    share = CLAIM_SHARE * room[sales["company"].astype(np.int64)]  # claims register customers: capped too
+    claim = anon & (keyed_unit(ctx.seed, "loyalty.claim", ids) < share)
     if claim.any():
         n = int(claim.sum())
         ctx.state.append_rows(
@@ -227,36 +267,36 @@ def claims(ctx: Context) -> None:
     if not due.size:
         return
     net = ctx.world.network
-    for i in due:
-        company = int(cl["company"][i])
-        when = local_instant(
-            np.array([d]),
-            keyed_int(ctx.seed, "loyalty.claim.time", 10 * 3600, 19 * 3600, cl["receipt_id"][i : i + 1]),
-        )
-        idx = cust.create(
-            ctx, company, cust.PRIVATE, int(net.warehouse_id[cl["slot"][i]]), loyalty=True, when=when
-        )
-        cid = int(ctx.state.group(cust.GROUP)["id"][idx[0]])
-        ctx.out.add_patches(
-            "erp.pos_transaction",
-            {
-                "pos_transaction_id": cl["receipt_id"][i : i + 1],
-                "customer_id": np.array([cid]),
-                "modified_on": when + 5 * US_PER_MINUTE,
-                "is_deleted": np.zeros(1, bool),
-            },
-        )
-        ctx.state.append_rows(
-            PENDING,
-            {
-                "customer": np.array([cid]),
-                "points": _points(ctx, np.array([company]), cl["total"][i : i + 1]),
-                "date": cl["date"][i : i + 1],
-                "release": np.array([d + 1]),
-                "receipt": cl["receipt"][i : i + 1],
-                "store": cl["store"][i : i + 1],
-            },
-        )
+    # all of the day's claims at once (identical to claiming them one by one)
+    when = local_instant(
+        np.full(due.size, d),
+        keyed_int(ctx.seed, "loyalty.claim.time", 10 * 3600, 19 * 3600, cl["receipt_id"][due]),
+    )
+    companies = cl["company"][due].astype(np.int64)
+    idx = cust.create_many(
+        ctx, companies, cust.PRIVATE, net.warehouse_id[cl["slot"][due]], loyalty=True, when=when
+    )
+    cids = ctx.state.group(cust.GROUP)["id"][idx]
+    ctx.out.add_patches(
+        "erp.pos_transaction",
+        {
+            "pos_transaction_id": cl["receipt_id"][due],
+            "customer_id": cids,
+            "modified_on": when + 5 * US_PER_MINUTE,
+            "is_deleted": np.zeros(due.size, bool),
+        },
+    )
+    ctx.state.append_rows(
+        PENDING,
+        {
+            "customer": cids,
+            "points": _points(ctx, companies, cl["total"][due]),
+            "date": cl["date"][due],
+            "release": np.full(due.size, d + 1),
+            "receipt": cl["receipt"][due],
+            "store": cl["store"][due],
+        },
+    )
     keep = cl["day"] != d
     ctx.state.set_group(CLAIMS, {k: v[keep] for k, v in cl.items()})
 
@@ -273,7 +313,7 @@ def nightly(ctx: Context) -> None:
         due, pos = due[ok], pos[ok]
         ts = (
             local_instant(np.full(due.size, d), np.full(due.size, 3 * 3600 + 1800))
-            + np.arange(due.size) * 1000
+            + rank_in_group(company_of_id(members["account"][pos])) * 1000
         )
         _transactions(
             ctx,
@@ -306,7 +346,10 @@ def nightly(ctx: Context) -> None:
     if due.size:
         keep = pend["release"] > d
         ctx.state.set_group(PENDING, {k: v[keep] for k, v in ctx.state.group(PENDING).items()})
-    if (day.month, day.day) == (1, 1) and members["account"].size:
+    # the year end: not on the day of the first enrolment, whose opening balances and tiers already
+    # are the result of last year (the default history start is a January 1)
+    year_end = (day.month, day.day) == (1, 1) and ctx.state.meta.get("loyalty_first_day") != d
+    if year_end and members["account"].size:
         members["y2"], members["y1"], members["y0"] = (
             members["y1"],
             members["y0"],

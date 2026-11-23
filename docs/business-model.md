@@ -32,7 +32,8 @@ Kitchen & Storage, Garden & Outdoor, Seasonal), ~150 fictional brands plus the o
 About 8% of the range is launched and 8% phased out every year.
 
 - **List prices** (incl. VAT): one central EUR list; CHF, CZK, PLN and SEK lists follow the quarterly
-  pricing rate and are rounded to local price points (.99 or whole numbers ending in 9). Prices rise
+  pricing rate and are rounded to the nearest local price point (.99 or whole numbers ending in 9,
+  with finer steps for low prices such as .49 or .19). Prices rise
   1-6% per department every January; ~10% of products get an ad-hoc change during the year. New
   prices are entered ahead of time with a future `valid_from`.
 - **Purchase prices** are group agreements of the holding in the supplier currency; suppliers change
@@ -47,9 +48,9 @@ About 8% of the range is launched and 8% phased out every year.
 |---------|--------------|
 | Store sales | Receipts with lines and payments; ~40% anonymous; seasons, weekdays, opening hours and holidays; lines are cut when a store runs out; business customers pay 40% on account; ~3% of receipts come back as returns. |
 | Webshop / B2B | ~360 orders a day at SF1; private customers pay online, business customers on invoice; guest checkouts pick up in a store; DC picks the next working day, backorders, cancellations, deliveries and pickups; ~6% of private and ~2% of business orders are partly returned. |
-| Replenishment | Stores are replenished every night from their DC (min/max); DCs order from suppliers on the supplier's order days; partial deliveries and backorders. |
+| Replenishment | Stores are replenished every night from their DC (min/max), a closing store until its clearance sale starts; DCs order from suppliers on the supplier's order days (at least the minimum order quantity); partial deliveries and backorders. |
 | Stock | One stock ledger; cycle counts twice a week (stores) and daily (DCs), full DC count at year end; shrinkage and write-offs. |
-| Payables | Supplier invoices 0-10 days after receipt; 5% price deviations; Thursday payment run. |
+| Payables | Supplier invoices 0-10 days after receipt; 5% price deviations; Thursday payment run (the next banking day after a holiday). |
 | Receivables | Invoices per shipment and per on-account receipt; customers pay punctually (60%), late (30%), very late (8%) or in parts (2%); overdue invoices; credit blocks. |
 | Finance | General ledger derived from all of the above; monthly operating expenses; EBIT around 3-6%. |
 | CRM | Account managers, accounts and contacts, leads, opportunities with quotes, won projects that drive bursts of ERP orders to a project site, field-rep activities, the loyalty program. |

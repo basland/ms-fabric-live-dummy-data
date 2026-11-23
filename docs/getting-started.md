@@ -22,11 +22,16 @@ brick_and_batch.install(scale_factor=1)
 
 1. creates the lakehouse `BrickAndBatch` with schemas enabled (or reuses it);
 2. uploads the package and a `config.json` with the locked parameters to `Files/_generator`;
-3. creates the managed notebook `BrickAndBatch_Generator` with the lakehouse as default lakehouse;
-4. schedules it daily at 02:00 (W. Europe Standard Time);
-5. starts the seed run, which generates the history (follow it in the Monitoring hub).
+3. creates the managed notebook `<lakehouse>_Generator` (`BrickAndBatch_Generator`) with the
+   lakehouse as default lakehouse and the Python 3.12 kernel; every lakehouse has its own notebook
+   and schedule;
+4. schedules it daily at 02:00 (W. Europe Standard Time), starting at the next 02:00;
+5. starts the seed run, which generates the history (follow it in the Monitoring hub). No run is
+   started while one is already queued or in progress.
 
-Running `install()` again with the same parameters changes nothing.
+Running `install()` again changes nothing. Parameters you leave out keep their installed value, so
+`install(schedule_time="04:30")` only moves the schedule. The package is uploaded again only when
+its content differs from the installed one.
 
 ## Parameters
 
@@ -34,22 +39,26 @@ Running `install()` again with the same parameters changes nothing.
 |-----------|---------|---------|
 | `seed` | `42` | Same seed and parameters give identical data. |
 | `scale_factor` | `1` | About 3,000 sales a day across the group at 1. Tiers: 1, 10, 100, 1000; maximum 200,000. |
-| `history_start_date` | January 1, two years ago | First business day of the generated history. |
+| `history_start_date` | January 1, two years ago (30 days ago above scale factor 1,000) | First business day of the generated history: from the first day every company has a store and the range exists (2009-01-01 for seed 42) up to 2040. |
 | `dirty_data_rate` | `0.01` | 0 = perfectly clean, 1 = lots of typos, format variants, placeholders and duplicates. |
 | `lakehouse_name` | `"BrickAndBatch"` | Lakehouse to create or reuse (must have schemas enabled). |
-| `schedule_time` | `"02:00"` | Daily run time (Europe/Amsterdam). |
+| `schedule_time` | `"02:00"` | Daily run time (Europe/Amsterdam), `HH:mm`. |
 | `run_now` | `True` | Start the seed run right away. |
+| `vcores` | 2, or 16 from scale factor 100 on | Size of the managed notebook: 2, 4, 8, 16, 32 or 64 vCores (8 GB of memory each). |
+| `workers` | one per vCore from scale factor 10 on | Processes that simulate the eight companies in parallel (at most eight are used). |
 
-The first four are **locked**: changing them would rewrite history, so `install()` refuses a
-change unless you pass `reset=True`.
+Defaults apply to a first install; later calls default to the installed values. The first four are
+**locked**: changing them would rewrite history, so `install()` refuses a change unless you pass
+`reset=True`.
 
 ## Scale tiers
 
 | Scale factor | Sales per day | Rows per year (approx.) | Typical capacity |
 |-------------:|--------------:|------------------------:|------------------|
 | 1 | ~3,000 | ~29 M | F2 |
-| 10 | ~30,000 | ~170 M | F2–F4 (4-vCore notebook) |
+| 10 | ~30,000 | ~170 M | F2 (default 2-vCore notebook) |
 | 100 | ~300,000 | ~1.6 B | F8–F16 (the notebook asks for 16 vCores) |
+| 1,000 | ~3,000,000 | ~16 B | F8–F16 (16 vCores; 30 days of history by default) |
 
 See [Fabric capacity](fabric-capacity.md) for notebook sizes, CU usage and assumptions.
 Tiers above 1,000 (up to 200,000, ~490 B store receipt lines a year) are documented in
@@ -93,12 +102,13 @@ and a dirty installation row by row.)
 
 **How do I upgrade?** Install the new wheel with `%pip install --no-deps ...` and call
 `brick_and_batch.upgrade()`. A new release that changes generated data (a new *world version*) is
-refused unless you pass `reset=True` (start over) or `allow_world_change=True` (keep history; new
-days follow the new world).
+refused unless you pass `reset=True`, which starts over with the same parameters. History cannot be
+continued with another world: existing customers, products and stores would change their names,
+addresses and numbers on the next update.
 
 **How do I remove it?** `brick_and_batch.uninstall()` removes the schedule and the notebook;
 `uninstall(delete_lakehouse=True)` also deletes the lakehouse.
 
 **A run failed or was cancelled halfway. Is my data corrupt?** No. Every chunk is committed with a
 progress record; on the next start, tables are restored to the last commit point before continuing.
-If a run is killed hard, the generator lock expires after 3 hours.
+If a run is killed hard, the generator lock expires after 15 minutes.

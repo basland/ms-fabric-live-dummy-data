@@ -1,35 +1,43 @@
 """General ledger: chart of accounts, cost centers and the nightly posting batch.
 
-Journal entries are derived from the operational rows of the day (all in company currency,
-with transaction-currency amounts for supplier documents):
+Journal entries are derived from the operational rows that reach the ERP that day (all in
+company currency, with transaction-currency amounts for supplier documents):
 
-* T1  store day per store: bank / receivables (on account) vs store revenue and output VAT;
-      cost of sales vs inventory at standard cost (store sales and store returns).
+* T1  store day per store and business date: bank / receivables (on account) vs store revenue and
+      output VAT; cost of sales vs inventory at standard cost (store sales and store returns).
+      A store day that is synced late is posted when it arrives, with the business date as the
+      posting date, so revenue and cost of sales always share the posting date.
 * T2  webshop invoices and credit notes: receivables vs webshop revenue and output VAT;
       cost of sales vs inventory for DC shipments and returns.
 * T3  customer payments and refunds: bank vs receivables.
-* T4  goods receipts: inventory vs GR/IR clearing at standard cost.
-* T5  supplier invoices: GR/IR at standard + purchase price variance + input VAT vs payables.
+* T4  goods receipts: inventory at standard cost vs GR/IR at the purchase-price part of the
+      standard cost; the inbound freight that the standard cost includes is paid to the carrier.
+* T5  supplier invoices: GR/IR + purchase price variance + input VAT vs payables.
 * T6  supplier payments: payables vs bank, with realized FX differences.
 * T7  stock count differences and write-offs: shrinkage vs inventory.
 * T8  monthly operating expenses per cost center (salaries, rent, energy), scaled to revenue so
       EBIT stays around 3-6% at any scale factor.
 * T9  opening balance: inventory vs opening equity.
-* T10 yearly standard-cost revaluation of the stock on hand (January 1).
+* T10 yearly standard-cost revaluation of the stock on hand (January 1), per warehouse cost center.
+* T11 transfers: when a store receives a transfer, its value moves from the DC cost center to the
+      store cost center (goods in transit stay on the DC cost center).
+
+Every line carries its own transaction amount: lines in the company currency have exchange rate 1,
+lines of a foreign-currency document carry the document amount and its rate.
 """
 
 from __future__ import annotations
 
 import datetime as dt
-from collections import defaultdict
 from typing import Any
 
 import numpy as np
 
 from brick_and_batch.core.clock import US_PER_SECOND, local_instant
-from brick_and_batch.core.ids import allocate_ids_by_company, document_number, make_id
-from brick_and_batch.core.money import div_round_half_up, line_amount
+from brick_and_batch.core.ids import allocate_ids_by_company, document_number, make_id, rank_in_group
+from brick_and_batch.core.money import line_amount
 from brick_and_batch.core.rng import keyed_unit
+from brick_and_batch.sim import costs
 from brick_and_batch.sim.context import Context
 from brick_and_batch.sim.frame import Masked
 from brick_and_batch.sim.fx import spot_rate
@@ -63,12 +71,16 @@ REV_STORE, REV_WEB, COGS, PPV, SHRINK, SALARIES, RENT, ENERGY, FX = (
     ACC[x] for x in ("8000", "8100", "7000", "7100", "7200", "4000", "4100", "4200", "8900")
 )
 HQ_SEQ = 80_000_000
+DC_NUMBER = 900  # warehouse number of every company's distribution centre
 CONTRIBUTION = 0.075  # store/DC contribution after operating expenses (share of net revenue)
 OPEX_SPLIT = {"salaries": 0.56, "rent": 0.31, "energy": 0.13}
 OPEX_HQ = 0.02  # of company net revenue
 ENERGY_SEASON = [1.35, 1.3, 1.1, 0.95, 0.85, 0.8, 0.8, 0.8, 0.9, 1.05, 1.2, 1.3]
 GRIR_GROUP = "gl_grir"
 AP_GROUP = "gl_ap"
+REVAL_META = "gl_reval"
+RATE_ONE = 1_000_000  # exchange rates in units of 10^-6
+COMPANY_CURRENCY = np.array([""] + [COUNTRIES[c].currency for c in COUNTRY_CODES], dtype=object)
 
 
 def cost_center_of_slot(world, slots: np.ndarray) -> np.ndarray:
@@ -81,7 +93,11 @@ def hq_cost_center(company) -> np.ndarray:
     return make_id(np.asarray(company), HQ_SEQ)
 
 
-def _cc_of_warehouse_id(world, wh_ids: np.ndarray) -> np.ndarray:
+def dc_cost_center(company) -> np.ndarray:
+    return make_id(np.asarray(company), HQ_SEQ + DC_NUMBER)
+
+
+def _cc_of_warehouse_id(wh_ids: np.ndarray) -> np.ndarray:
     wh_ids = np.asarray(wh_ids, dtype=np.int64)
     return make_id(wh_ids // 10**11, HQ_SEQ + wh_ids % 1000)
 
@@ -183,6 +199,10 @@ def _col(ctx: Context, table: str, name: str, fill: Any = 0) -> np.ndarray:
     return np.concatenate(out)
 
 
+def _ints(ctx: Context, table: str, name: str) -> np.ndarray:
+    return _col(ctx, table, name).astype(np.int64)
+
+
 def _len(part: dict) -> int:
     for v in part.values():
         if isinstance(v, Masked):
@@ -192,111 +212,235 @@ def _len(part: dict) -> int:
     return 0
 
 
+def _sum_by(keys: list[np.ndarray], values: list[np.ndarray]) -> tuple[list[np.ndarray], list[np.ndarray]]:
+    """Distinct key tuples (sorted) and the exact int64 sum of every value array per key."""
+    n = np.asarray(keys[0]).size
+    if not n:
+        return [np.zeros(0, np.int64) for _ in keys], [np.zeros(0, np.int64) for _ in values]
+    stacked = np.stack([np.asarray(k, dtype=np.int64) for k in keys], axis=1)
+    uniq, inverse = np.unique(stacked, axis=0, return_inverse=True)
+    inverse = inverse.ravel()
+    sums = []
+    for v in values:
+        s = np.zeros(uniq.shape[0], np.int64)
+        np.add.at(s, inverse, np.asarray(v, dtype=np.int64))
+        sums.append(s)
+    return [uniq[:, i] for i in range(len(keys))], sums
+
+
+def _accumulate(acc: dict, cc: np.ndarray, values: np.ndarray) -> None:
+    (u,), (s,) = _sum_by([cc], [values])
+    for c, v in zip(u.tolist(), s.tolist()):
+        acc[str(c)] = acc.get(str(c), 0) + int(v)
+
+
+def _rate_units(amount: np.ndarray, tx_amount: np.ndarray) -> np.ndarray:
+    """Company currency per transaction-currency unit, in units of 10^-6 (no integer overflow)."""
+    a = np.abs(np.asarray(amount, dtype=np.float64))
+    t = np.abs(np.asarray(tx_amount, dtype=np.float64))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        r = np.where(t > 0, np.rint(a / np.where(t > 0, t, 1.0) * RATE_ONE), RATE_ONE)
+    return r.astype(np.int64)
+
+
+def _year_month(ordinals: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    uniq, inverse = np.unique(ordinals, return_inverse=True)
+    dates = [dt.date.fromordinal(int(o)) for o in uniq]
+    years = np.array([x.year for x in dates], np.int64)
+    months = np.array([x.month for x in dates], np.int64)
+    return years[inverse.ravel()], months[inverse.ravel()]
+
+
+Line = tuple  # (account, cost center, amount[, tx currency, tx amount[, rate units]])
+
+
 class Journal:
-    """Collects journal entries of the day and emits them in one go."""
+    """Collects the journal entries of the day as arrays and emits them in one go."""
 
     def __init__(self, ctx: Context) -> None:
         self.ctx = ctx
-        self.entries: list[tuple] = []
+        self.blocks: list[dict[str, Any]] = []
 
     def add(
         self,
-        company: int,
+        company: Any,
         jtype: str,
-        desc: str,
+        desc: str | list[str],
         src_type: str | None,
-        src_id: int | None,
-        lines: list[tuple[int, int, int]],
-        tx: tuple[str, int] | None = None,
+        src_id: Any,
+        lines: list[Line],
+        posting: Any = None,
     ) -> None:
-        """lines: (account, cost center, signed amount in company currency; debit positive)."""
-        lines = [(a, c, int(v)) for a, c, v in lines if int(v) != 0]
-        if not lines:
+        """Add one entry per element of ``company``; every template line becomes one journal line.
+
+        A line is (account, cost center, amount) with the amount in company-currency cents (debit
+        positive); cost centers and amounts are arrays (one value per entry) or scalars. A line of a
+        foreign-currency document adds (currency, transaction amount) and optionally the exchange
+        rate in units of 10^-6; without it the rate follows from the two amounts. Lines in the
+        company currency always carry exchange rate 1. Zero lines are dropped and every entry must
+        balance. ``posting`` is the posting date per entry (default: today)."""
+        company = np.atleast_1d(np.asarray(company, dtype=np.int64))
+        n = company.size
+        if not n:
             return
-        assert sum(v for _, _, v in lines) == 0, (jtype, lines)
-        self.entries.append((company, jtype, desc, src_type, src_id, lines, tx))
+        k = len(lines)
+        acc = np.zeros((n, k), np.int64)
+        cc = np.zeros((n, k), np.int64)
+        amt = np.zeros((n, k), np.int64)
+        txc = np.empty((n, k), dtype=object)
+        txa = np.zeros((n, k), np.int64)
+        rate = np.full((n, k), RATE_ONE, np.int64)
+        own = COMPANY_CURRENCY[company]
+        for j, line in enumerate(lines):
+            acc[:, j] = line[0]
+            cc[:, j] = np.broadcast_to(np.asarray(line[1], dtype=np.int64), (n,))
+            amt[:, j] = np.broadcast_to(np.asarray(line[2], dtype=np.int64), (n,))
+            txc[:, j] = own
+            txa[:, j] = amt[:, j]
+            if len(line) > 3 and line[3] is not None:
+                cur = np.broadcast_to(np.asarray(line[3], dtype=object), (n,))
+                t = np.broadcast_to(np.asarray(line[4], dtype=np.int64), (n,))
+                foreign = cur != own
+                if foreign.any():
+                    r = (
+                        np.broadcast_to(np.asarray(line[5], dtype=np.int64), (n,))
+                        if len(line) > 5 and line[5] is not None
+                        else _rate_units(amt[:, j], t)
+                    )
+                    txc[foreign, j] = cur[foreign]
+                    txa[foreign, j] = t[foreign]
+                    rate[foreign, j] = r[foreign]
+        unbalanced = amt.sum(axis=1) != 0
+        if unbalanced.any():
+            raise AssertionError(f"{jtype}: unbalanced entries {amt[unbalanced][:3].tolist()}")
+        nonzero = amt != 0
+        keep = nonzero.any(axis=1)
+        if not keep.any():
+            return
+        m = nonzero[keep]
+        counts = m.sum(axis=1)
+        self.blocks.append(
+            {
+                "company": company[keep],
+                "jtype": jtype,
+                "desc": np.broadcast_to(np.asarray(desc, dtype=object), (n,))[keep],
+                "src_type": src_type,
+                "src_id": (
+                    np.zeros(int(keep.sum()), np.int64)
+                    if src_id is None
+                    else np.broadcast_to(np.asarray(src_id, dtype=np.int64), (n,))[keep]
+                ),
+                "posting": (
+                    np.full(int(keep.sum()), self.ctx.ordinal, np.int64)
+                    if posting is None
+                    else np.broadcast_to(np.asarray(posting, dtype=np.int64), (n,))[keep]
+                ),
+                "line_entry": np.repeat(np.arange(counts.size), counts),
+                "line_no": np.cumsum(m, axis=1)[m],
+                "account": acc[keep][m],
+                "cost_center": cc[keep][m],
+                "amount": amt[keep][m],
+                "tx_currency": txc[keep][m],
+                "tx_amount": txa[keep][m],
+                "rate": rate[keep][m],
+            }
+        )
 
     def emit(self) -> None:
-        if not self.entries:
+        if not self.blocks:
             return
         ctx = self.ctx
-        d, year, month = ctx.ordinal, ctx.day.year, ctx.day.month
-        comp = np.array([e[0] for e in self.entries])
+        d = ctx.ordinal
+        b = self.blocks
+        comp = np.concatenate([x["company"] for x in b])
+        posting = np.concatenate([x["posting"] for x in b])
+        sizes = np.array([x["company"].size for x in b])
+        offsets = np.r_[0, np.cumsum(sizes)[:-1]]
+        n = comp.size
         ids = allocate_ids_by_company(ctx.state.counters, "journal_entry", comp)
-        numbers = []
-        for c in comp:
-            numbers += document_number(
-                "JE", COUNTRY_CODES[int(c) - 1], year, ctx.state.counters.take(f"je:{int(c)}:{year}", 1)
-            )
-        ts = (
-            local_instant(np.full(comp.size, d + 1), np.full(comp.size, 1 * 3600))
-            + np.arange(comp.size) * 1000
-        )
-        src_id = np.array([e[4] or 0 for e in self.entries], dtype=np.int64)
+        year, month = _year_month(posting)
+        # entry numbers per company and fiscal year, in entry order
+        numbers = np.empty(n, dtype=object)
+        series = comp * 10_000 + year
+        for s in np.unique(series):
+            sel = series == s
+            c, y = divmod(int(s), 10_000)
+            taken = ctx.state.counters.take(f"je:{c}:{y}", int(sel.sum()))
+            numbers[sel] = document_number("JE", COUNTRY_CODES[c - 1], y, taken)
+        ts = local_instant(np.full(n, d + 1), np.full(n, 1 * 3600)) + rank_in_group(comp) * 1000
+        src_id = np.concatenate([x["src_id"] for x in b])
         ctx.out.add_rows(
             "erp.journal_entry",
             {
                 "journal_entry_id": ids,
-                "entry_number": numbers,
+                "entry_number": numbers.tolist(),
                 "company_id": company_id(comp),
-                "posting_date": np.full(comp.size, d),
-                "fiscal_year": np.full(comp.size, year),
-                "fiscal_period": np.full(comp.size, month),
-                "journal_type": [e[1] for e in self.entries],
-                "description": [e[2] for e in self.entries],
-                "source_type": [e[3] for e in self.entries],
+                "posting_date": posting,
+                "fiscal_year": year,
+                "fiscal_period": month,
+                "journal_type": np.concatenate(
+                    [np.full(x["company"].size, x["jtype"], dtype=object) for x in b]
+                ).tolist(),
+                "description": np.concatenate([x["desc"] for x in b]).tolist(),
+                "source_type": np.concatenate(
+                    [np.full(x["company"].size, x["src_type"], dtype=object) for x in b]
+                ).tolist(),
                 "source_id": Masked(src_id, src_id == 0),
-                "currency_code": [COUNTRIES[COUNTRY_CODES[int(c) - 1]].currency for c in comp],
+                "currency_code": COMPANY_CURRENCY[comp].tolist(),
                 "created_on": ts,
                 "modified_on": ts,
             },
         )
-        je, no, acc, cc, amt, txc, txa, rate = [], [], [], [], [], [], [], []
-        for i, (c, _t, _d, _s, _id, lines, tx) in enumerate(self.entries):
-            cc_cur = COUNTRIES[COUNTRY_CODES[int(c) - 1]].currency
-            total = sum(v for _, _, v in lines if v > 0)
-            for k, (a, centre, v) in enumerate(lines):
-                je.append(i)
-                no.append(k + 1)
-                acc.append(a)
-                cc.append(centre)
-                amt.append(v)
-                if tx is None:
-                    txc.append(cc_cur)
-                    txa.append(v)
-                    rate.append(1_000_000)
-                else:
-                    cur, units = tx
-                    txc.append(cur)
-                    txa.append(int(div_round_half_up(np.int64(v) * units, max(total, 1))) if total else v)
-                    rate.append(int(div_round_half_up(np.int64(total) * 1_000_000, max(units, 1))))
-        je_a = np.array(je)
-        amt_a = np.array(amt, dtype=np.int64)
-        line_ids = allocate_ids_by_company(ctx.state.counters, "journal_entry_line", comp[je_a])
+        je = np.concatenate([x["line_entry"] + o for x, o in zip(b, offsets)])
+        amt = np.concatenate([x["amount"] for x in b])
+        line_ids = allocate_ids_by_company(ctx.state.counters, "journal_entry_line", comp[je])
         ctx.out.add_rows(
             "erp.journal_entry_line",
             {
                 "journal_entry_line_id": line_ids,
-                "journal_entry_id": ids[je_a],
-                "line_number": np.array(no),
-                "gl_account_id": np.array(acc, dtype=np.int64),
-                "cost_center_id": np.array(cc, dtype=np.int64),
-                "debit_amount": np.maximum(amt_a, 0),
-                "credit_amount": np.maximum(-amt_a, 0),
-                "transaction_currency_code": txc,
-                "transaction_amount": np.array(txa, dtype=np.int64),
-                "exchange_rate": np.array(rate, dtype=np.int64),
-                "created_on": ts[je_a],
-                "modified_on": ts[je_a],
+                "journal_entry_id": ids[je],
+                "line_number": np.concatenate([x["line_no"] for x in b]),
+                "gl_account_id": np.concatenate([x["account"] for x in b]),
+                "cost_center_id": np.concatenate([x["cost_center"] for x in b]),
+                "debit_amount": np.maximum(amt, 0),
+                "credit_amount": np.maximum(-amt, 0),
+                "transaction_currency_code": np.concatenate([x["tx_currency"] for x in b]).tolist(),
+                "transaction_amount": np.concatenate([x["tx_amount"] for x in b]),
+                "exchange_rate": np.concatenate([x["rate"] for x in b]),
+                "created_on": ts[je],
+                "modified_on": ts[je],
             },
         )
 
 
-def _group_sum(keys: np.ndarray, values: np.ndarray) -> dict:
-    out: dict = defaultdict(int)
-    for k, v in zip(keys.tolist(), values.tolist()):
-        out[k] += int(v)
-    return out
+def _freight_uplift(world) -> np.ndarray:
+    """Standard-cost freight factor per product (the uplift that ``costs`` applies)."""
+    cache = world.__dict__.get("_gl_freight")
+    if cache is None:
+        cat = world.catalog
+        countries = np.array([s["country"] for s in cat.supplier_info])
+        overseas = np.isin(countries[cat.supplier], ["US", "CN"])
+        cache = np.where(overseas, costs.OVERSEAS_FREIGHT, costs.EU_FREIGHT)
+        world.__dict__["_gl_freight"] = cache
+    return cache
+
+
+def _state_group(ctx: Context, name: str, columns: tuple[str, ...]) -> dict[str, np.ndarray]:
+    g = ctx.state.group(name)
+    if not g:
+        ctx.state.set_group(name, {c: np.zeros(0, np.int64) for c in columns})
+        g = ctx.state.group(name)
+    return g
+
+
+def _positions(keys: np.ndarray, wanted: np.ndarray) -> np.ndarray:
+    """Position of each wanted value in ``keys`` (unsorted, unique), -1 when missing."""
+    if not keys.size:
+        return np.full(wanted.size, -1, np.int64)
+    order = np.argsort(keys, kind="stable")
+    sk = keys[order]
+    p = np.minimum(np.searchsorted(sk, wanted), sk.size - 1)
+    return np.where(sk[p] == wanted, order[p], -1)
 
 
 # -- posting batch -------------------------------------------------------------------------------------
@@ -304,249 +448,229 @@ def _group_sum(keys: np.ndarray, values: np.ndarray) -> dict:
 
 def post_day(ctx: Context) -> None:
     w = ctx.world
+    d = ctx.ordinal
     j = Journal(ctx)
     meta = ctx.state.meta
     rev = meta.setdefault("gl_rev_month", {})
     cogs_m = meta.setdefault("gl_cogs_month", {})
 
     # ledger values per movement (company currency cents at standard cost)
-    mv_wh = _col(ctx, "erp.stock_movement", "warehouse_id").astype(np.int64)
+    mv_wh = _ints(ctx, "erp.stock_movement", "warehouse_id")
     mv_type = _col(ctx, "erp.stock_movement", "movement_type", "")
-    mv_qty = _col(ctx, "erp.stock_movement", "quantity").astype(np.int64)
-    mv_cost = _col(ctx, "erp.stock_movement", "unit_cost").astype(np.int64)
-    mv_ref = _col(ctx, "erp.stock_movement", "reference_id").astype(np.int64)
+    mv_qty = _ints(ctx, "erp.stock_movement", "quantity")
+    mv_cost = _ints(ctx, "erp.stock_movement", "unit_cost")
+    mv_ref = _ints(ctx, "erp.stock_movement", "reference_id")
+    mv_day = _ints(ctx, "erp.stock_movement", "movement_date")
+    mv_prod = _ints(ctx, "erp.stock_movement", "product_id")
     mv_val = line_amount(mv_cost, mv_qty) if mv_qty.size else np.zeros(0, np.int64)
-    mv_cc = _cc_of_warehouse_id(w, mv_wh) if mv_wh.size else np.zeros(0, np.int64)
+    mv_cc = _cc_of_warehouse_id(mv_wh) if mv_wh.size else np.zeros(0, np.int64)
+    at_dc = mv_wh % 1000 == DC_NUMBER
 
     # T9 opening balance
     m = mv_type == "OPENING"
-    for cc, v in sorted(_group_sum(mv_cc[m], mv_val[m]).items()):
-        comp = cc // 10**11
-        j.add(
-            comp,
-            "T9",
-            "Opening stock",
-            None,
-            None,
-            [(INVENTORY, cc, v), (EQUITY, int(hq_cost_center(comp)), -v)],
-        )
+    (cc,), (v,) = _sum_by([mv_cc[m]], [mv_val[m]])
+    comp = cc // 10**11
+    j.add(comp, "T9", "Opening stock", None, None, [(INVENTORY, cc, v), (EQUITY, hq_cost_center(comp), -v)])
 
-    # T10 revaluation at the yearly standard-cost change
-    for comp, v in ctx.scratch.pop("revaluation", {}).items():
-        j.add(
-            comp,
-            "T10",
-            f"Standard cost revaluation {ctx.day.year}",
-            None,
-            None,
-            [(INVENTORY, int(hq_cost_center(comp)), v), (PPV, int(hq_cost_center(comp)), -v)],
-        )
+    # T10 revaluation at the yearly standard-cost change (per warehouse cost center)
+    _post_revaluation(ctx, j)
 
-    # T1 store day
-    st_id = _col(ctx, "erp.pos_transaction", "store_id").astype(np.int64)
-    st_tot = _col(ctx, "erp.pos_transaction", "total_amount").astype(np.int64)
-    st_vat = _col(ctx, "erp.pos_transaction", "vat_amount").astype(np.int64)
-    st_txn = _col(ctx, "erp.pos_transaction", "pos_transaction_id").astype(np.int64)
-    pay_txn = _col(ctx, "erp.pos_payment", "pos_transaction_id").astype(np.int64)
+    # T1 store day per store and business date (late store days are posted on arrival)
+    st_store = _ints(ctx, "erp.pos_transaction", "store_id")
+    st_day = _ints(ctx, "erp.pos_transaction", "business_date")
+    st_tot = _ints(ctx, "erp.pos_transaction", "total_amount")
+    st_vat = _ints(ctx, "erp.pos_transaction", "vat_amount")
+    st_txn = _ints(ctx, "erp.pos_transaction", "pos_transaction_id")
+    pay_txn = _ints(ctx, "erp.pos_payment", "pos_transaction_id")
     pay_m = _col(ctx, "erp.pos_payment", "payment_method", "")
-    _col(ctx, "erp.pos_payment", "amount").astype(np.int64)
-    on_acc = set(pay_txn[pay_m == "ON_ACCOUNT"].tolist())
-    is_acc = (
-        np.array([t in on_acc for t in st_txn.tolist()], dtype=bool) if st_txn.size else np.zeros(0, bool)
+    on_acc = np.isin(st_txn, pay_txn[pay_m == "ON_ACCOUNT"]) if st_txn.size else np.zeros(0, bool)
+    store_mv = np.isin(mv_type, ["SALE", "CUSTOMER_RETURN"]) & ~at_dc
+    (store, day), (tot, vat, acc, cogs_val) = _sum_by(
+        [np.r_[st_store, mv_wh[store_mv]], np.r_[st_day, mv_day[store_mv]]],
+        [
+            np.r_[st_tot, np.zeros(store_mv.sum(), np.int64)],
+            np.r_[st_vat, np.zeros(store_mv.sum(), np.int64)],
+            np.r_[np.where(on_acc, st_tot, 0), np.zeros(store_mv.sum(), np.int64)],
+            np.r_[np.zeros(st_store.size, np.int64), mv_val[store_mv]],
+        ],
     )
-    store_mv = np.isin(mv_type, ["SALE", "CUSTOMER_RETURN"]) & (mv_wh % 1000 != 900)
-    store_cogs = _group_sum(mv_cc[store_mv], mv_val[store_mv])
-    stores = set(st_id.tolist()) | {int(x) for x in np.unique(mv_wh[store_mv])}
-    for s in sorted(stores):
-        cc = int(_cc_of_warehouse_id(w, np.array([s]))[0])
-        comp = s // 10**11
-        sel = st_id == s
-        tot = int(st_tot[sel].sum())
-        vat = int(st_vat[sel].sum())
-        acc = int(st_tot[sel & is_acc].sum())
-        cogs = -store_cogs.get(cc, 0)
+    if store.size:
+        cc = _cc_of_warehouse_id(store)
+        comp = store // 10**11
+        hq = hq_cost_center(comp)
+        cogs = -cogs_val
         j.add(
             comp,
             "T1",
-            f"Store day {ctx.day:%Y-%m-%d}",
+            [f"Store day {dt.date.fromordinal(int(x)):%Y-%m-%d}" for x in day],
             "POS",
             None,
             [
                 (BANK, cc, tot - acc),
-                (AR, int(hq_cost_center(comp)), acc),
+                (AR, hq, acc),
                 (REV_STORE, cc, -(tot - vat)),
-                (OUTPUT_VAT, int(hq_cost_center(comp)), -vat),
+                (OUTPUT_VAT, hq, -vat),
                 (COGS, cc, cogs),
                 (INVENTORY, cc, -cogs),
             ],
+            posting=day,
         )
-        rev[str(cc)] = rev.get(str(cc), 0) + tot - vat
-        cogs_m[str(cc)] = cogs_m.get(str(cc), 0) + cogs
+        _accumulate(rev, cc, tot - vat)
+        _accumulate(cogs_m, cc, cogs)
 
     # T2 webshop invoices and credit notes (store on-account invoices are in T1)
-    inv_id = _col(ctx, "erp.sales_invoice", "sales_invoice_id").astype(np.int64)
-    inv_pos = _col(ctx, "erp.sales_invoice", "pos_transaction_id").astype(np.int64)
-    inv_comp = _col(ctx, "erp.sales_invoice", "company_id").astype(np.int64) - 1000
-    inv_net = _col(ctx, "erp.sales_invoice", "net_amount").astype(np.int64)
-    inv_vat = _col(ctx, "erp.sales_invoice", "vat_amount").astype(np.int64)
-    inv_type = _col(ctx, "erp.sales_invoice", "invoice_type", "")
-    for i in np.nonzero(inv_pos == 0)[0]:
-        comp = int(inv_comp[i])
-        dc_cc = int(make_id(comp, HQ_SEQ + 900))
+    inv_pos = _ints(ctx, "erp.sales_invoice", "pos_transaction_id")
+    web = np.nonzero(inv_pos == 0)[0]
+    if web.size:
+        inv_id = _ints(ctx, "erp.sales_invoice", "sales_invoice_id")[web]
+        comp = _ints(ctx, "erp.sales_invoice", "company_id")[web] - 1000
+        net = _ints(ctx, "erp.sales_invoice", "net_amount")[web]
+        vat = _ints(ctx, "erp.sales_invoice", "vat_amount")[web]
+        kind = _col(ctx, "erp.sales_invoice", "invoice_type", "")[web]
+        dc_cc = dc_cost_center(comp)
+        hq = hq_cost_center(comp)
         j.add(
             comp,
             "T2",
-            "Credit note" if inv_type[i] == "CREDIT_NOTE" else "Sales invoice",
+            np.where(kind == "CREDIT_NOTE", "Credit note", "Sales invoice"),
             "SALES_INVOICE",
-            int(inv_id[i]),
-            [
-                (AR, int(hq_cost_center(comp)), int(inv_net[i] + inv_vat[i])),
-                (REV_WEB, dc_cc, -int(inv_net[i])),
-                (OUTPUT_VAT, int(hq_cost_center(comp)), -int(inv_vat[i])),
-            ],
+            inv_id,
+            [(AR, hq, net + vat), (REV_WEB, dc_cc, -net), (OUTPUT_VAT, hq, -vat)],
         )
-        rev[str(dc_cc)] = rev.get(str(dc_cc), 0) + int(inv_net[i])
-    dc_mv = np.isin(mv_type, ["SHIPMENT", "CUSTOMER_RETURN"]) & (mv_wh % 1000 == 900)
-    for cc, v in sorted(_group_sum(mv_cc[dc_mv], mv_val[dc_mv]).items()):
-        comp = cc // 10**11
-        j.add(comp, "T2", "Webshop cost of sales", "SHIPMENT", None, [(COGS, cc, -v), (INVENTORY, cc, v)])
-        cogs_m[str(cc)] = cogs_m.get(str(cc), 0) - v
+        _accumulate(rev, dc_cc, net)
+    dc_mv = np.isin(mv_type, ["SHIPMENT", "CUSTOMER_RETURN"]) & at_dc
+    (cc,), (v,) = _sum_by([mv_cc[dc_mv]], [mv_val[dc_mv]])
+    j.add(cc // 10**11, "T2", "Webshop cost of sales", "SHIPMENT", None, [(COGS, cc, -v), (INVENTORY, cc, v)])
+    _accumulate(cogs_m, cc, -v)
 
     # T3 customer payments and refunds
-    cp_id = _col(ctx, "erp.customer_payment", "customer_payment_id").astype(np.int64)
-    cp_comp = _col(ctx, "erp.customer_payment", "company_id").astype(np.int64) - 1000
-    cp_amt = _col(ctx, "erp.customer_payment", "amount").astype(np.int64)
-    for i in range(cp_id.size):
-        comp = int(cp_comp[i])
-        hq = int(hq_cost_center(comp))
+    cp_id = _ints(ctx, "erp.customer_payment", "customer_payment_id")
+    if cp_id.size:
+        comp = _ints(ctx, "erp.customer_payment", "company_id") - 1000
+        amount = _ints(ctx, "erp.customer_payment", "amount")
+        hq = hq_cost_center(comp)
         j.add(
             comp,
             "T3",
-            "Customer payment" if cp_amt[i] >= 0 else "Customer refund",
+            np.where(amount >= 0, "Customer payment", "Customer refund"),
             "CUSTOMER_PAYMENT",
-            int(cp_id[i]),
-            [(BANK, hq, int(cp_amt[i])), (AR, hq, -int(cp_amt[i]))],
+            cp_id,
+            [(BANK, hq, amount), (AR, hq, -amount)],
         )
 
-    # T4 goods receipts
-    grir = ctx.state.group(GRIR_GROUP)
-    if not grir:
-        ctx.state.set_group(GRIR_GROUP, {"gr": np.zeros(0, np.int64), "value": np.zeros(0, np.int64)})
-        grir = ctx.state.group(GRIR_GROUP)
+    # T4 goods receipts: the freight part of the standard cost is paid to the carrier
+    grir = _state_group(ctx, GRIR_GROUP, ("gr", "value"))
     rc = mv_type == "RECEIPT"
     if rc.any():
-        by_gr = _group_sum(mv_ref[rc], mv_val[rc])
-        cc_of_gr = dict(zip(mv_ref[rc].tolist(), mv_cc[rc].tolist()))
-        for gr, v in sorted(by_gr.items()):
-            cc = cc_of_gr[gr]
-            j.add(
-                cc // 10**11, "T4", "Goods receipt", "GOODS_RECEIPT", gr, [(INVENTORY, cc, v), (GRIR, cc, -v)]
-            )
-        ctx.state.append_rows(
-            GRIR_GROUP,
-            {
-                "gr": np.array(sorted(by_gr), dtype=np.int64),
-                "value": np.array([by_gr[k] for k in sorted(by_gr)], dtype=np.int64),
-            },
+        purchase = np.rint(mv_val[rc] / _freight_uplift(w)[mv_prod[rc] - 1]).astype(np.int64)
+        (gr, cc), (v, p) = _sum_by([mv_ref[rc], mv_cc[rc]], [mv_val[rc], purchase])
+        comp = cc // 10**11
+        j.add(
+            comp,
+            "T4",
+            "Goods receipt",
+            "GOODS_RECEIPT",
+            gr,
+            [(INVENTORY, cc, v), (GRIR, cc, -p), (BANK, hq_cost_center(comp), -(v - p))],
         )
+        ctx.state.append_rows(GRIR_GROUP, {"gr": gr, "value": p})
         grir = ctx.state.group(GRIR_GROUP)
 
     # T5 supplier invoices
-    apg = ctx.state.group(AP_GROUP)
-    if not apg:
-        ctx.state.set_group(AP_GROUP, {"id": np.zeros(0, np.int64), "cc_total": np.zeros(0, np.int64)})
-        apg = ctx.state.group(AP_GROUP)
-    si_id = _col(ctx, "erp.supplier_invoice", "supplier_invoice_id").astype(np.int64)
+    apg = _state_group(ctx, AP_GROUP, ("id", "cc_total"))
+    si_id = _ints(ctx, "erp.supplier_invoice", "supplier_invoice_id")
     if si_id.size:
-        si_comp = _col(ctx, "erp.supplier_invoice", "company_id").astype(np.int64) - 1000
-        si_gr = _col(ctx, "erp.supplier_invoice", "goods_receipt_id").astype(np.int64)
+        comp = _ints(ctx, "erp.supplier_invoice", "company_id") - 1000
+        si_gr = _ints(ctx, "erp.supplier_invoice", "goods_receipt_id")
         si_cur = _col(ctx, "erp.supplier_invoice", "currency_code", "")
-        si_net = _col(ctx, "erp.supplier_invoice", "net_amount").astype(np.int64)
-        si_vat = _col(ctx, "erp.supplier_invoice", "vat_amount").astype(np.int64)
-        gr_pos = {g: i for i, g in enumerate(grir["gr"].tolist())}
-        used = []
-        cc_tot = []
-        for i in range(si_id.size):
-            comp = int(si_comp[i])
-            cur = str(si_cur[i])
-            comp_cur = COUNTRIES[COUNTRY_CODES[comp - 1]].currency
-            rate = spot_rate(ctx, comp_cur) / spot_rate(ctx, cur)
-            net_cc = round(int(si_net[i]) * rate)
-            vat_cc = round(int(si_vat[i]) * rate)
-            gi = gr_pos.get(int(si_gr[i]))
-            std = int(grir["value"][gi]) if gi is not None else net_cc
-            if gi is not None:
-                used.append(gi)
-            dc_cc = int(make_id(comp, HQ_SEQ + 900))
-            hq = int(hq_cost_center(comp))
-            j.add(
-                comp,
-                "T5",
-                "Supplier invoice",
-                "SUPPLIER_INVOICE",
-                int(si_id[i]),
-                [
-                    (GRIR, dc_cc, std),
-                    (PPV, dc_cc, net_cc - std),
-                    (INPUT_VAT, hq, vat_cc),
-                    (AP, hq, -(net_cc + vat_cc)),
-                ],
-                tx=(cur, int(si_net[i] + si_vat[i])),
-            )
-            cc_tot.append(net_cc + vat_cc)
-        if used:
+        si_net = _ints(ctx, "erp.supplier_invoice", "net_amount")
+        si_vat = _ints(ctx, "erp.supplier_invoice", "vat_amount")
+        rate = np.ones(si_id.size)
+        for own, cur in sorted(set(zip(COMPANY_CURRENCY[comp].tolist(), si_cur.tolist()))):
+            sel = (COMPANY_CURRENCY[comp] == own) & (si_cur == cur)
+            rate[sel] = spot_rate(ctx, own) / spot_rate(ctx, cur)
+        net_cc = np.rint(si_net * rate).astype(np.int64)
+        vat_cc = np.rint(si_vat * rate).astype(np.int64)
+        gi = _positions(grir["gr"], si_gr)
+        std = np.where(gi >= 0, grir["value"][np.maximum(gi, 0)], net_cc)
+        dc_cc = dc_cost_center(comp)
+        hq = hq_cost_center(comp)
+        rate_units = np.rint(rate * RATE_ONE).astype(np.int64)
+        j.add(
+            comp,
+            "T5",
+            "Supplier invoice",
+            "SUPPLIER_INVOICE",
+            si_id,
+            [
+                (GRIR, dc_cc, std),
+                (PPV, dc_cc, net_cc - std),
+                (INPUT_VAT, hq, vat_cc, si_cur, si_vat, rate_units),
+                (AP, hq, -(net_cc + vat_cc), si_cur, -(si_net + si_vat), rate_units),
+            ],
+        )
+        used = gi[gi >= 0]
+        if used.size:
             keep = np.ones(grir["gr"].size, bool)
             keep[used] = False
             ctx.state.set_group(GRIR_GROUP, {k: v[keep] for k, v in grir.items()})
-        ctx.state.append_rows(AP_GROUP, {"id": si_id, "cc_total": np.array(cc_tot, dtype=np.int64)})
+        ctx.state.append_rows(AP_GROUP, {"id": si_id, "cc_total": net_cc + vat_cc})
         apg = ctx.state.group(AP_GROUP)
 
     # T6 supplier payments
-    sp_inv = _col(ctx, "erp.supplier_payment", "supplier_invoice_id").astype(np.int64)
+    sp_inv = _ints(ctx, "erp.supplier_payment", "supplier_invoice_id")
     if sp_inv.size:
-        sp_id = _col(ctx, "erp.supplier_payment", "supplier_payment_id").astype(np.int64)
-        sp_comp = _col(ctx, "erp.supplier_payment", "company_id").astype(np.int64) - 1000
-        sp_cc = _col(ctx, "erp.supplier_payment", "amount_company_currency").astype(np.int64)
+        sp_id = _ints(ctx, "erp.supplier_payment", "supplier_payment_id")
+        comp = _ints(ctx, "erp.supplier_payment", "company_id") - 1000
+        sp_cc = _ints(ctx, "erp.supplier_payment", "amount_company_currency")
         sp_cur = _col(ctx, "erp.supplier_payment", "currency_code", "")
-        sp_amt = _col(ctx, "erp.supplier_payment", "amount").astype(np.int64)
-        pos = {k: i for i, k in enumerate(apg["id"].tolist())}
-        done = []
-        for i in range(sp_inv.size):
-            comp = int(sp_comp[i])
-            hq = int(hq_cost_center(comp))
-            k = pos.get(int(sp_inv[i]))
-            ap_val = int(apg["cc_total"][k]) if k is not None else int(sp_cc[i])
-            if k is not None:
-                done.append(k)
-            j.add(
-                comp,
-                "T6",
-                "Supplier payment",
-                "SUPPLIER_PAYMENT",
-                int(sp_id[i]),
-                [
-                    (AP, hq, ap_val),
-                    (BANK, hq, -int(sp_cc[i])),
-                    (FX, hq, int(sp_cc[i]) - ap_val),
-                ],
-                tx=(str(sp_cur[i]), int(sp_amt[i])),
-            )
-        if done:
+        sp_amt = _ints(ctx, "erp.supplier_payment", "amount")
+        sp_rate = _ints(ctx, "erp.supplier_payment", "exchange_rate")
+        k = _positions(apg["id"], sp_inv)
+        ap_val = np.where(k >= 0, apg["cc_total"][np.maximum(k, 0)], sp_cc)
+        hq = hq_cost_center(comp)
+        j.add(
+            comp,
+            "T6",
+            "Supplier payment",
+            "SUPPLIER_PAYMENT",
+            sp_id,
+            [
+                (AP, hq, ap_val, sp_cur, sp_amt),
+                (BANK, hq, -sp_cc, sp_cur, -sp_amt, sp_rate),
+                (FX, hq, sp_cc - ap_val),
+            ],
+        )
+        done = k[k >= 0]
+        if done.size:
             keep = np.ones(apg["id"].size, bool)
             keep[done] = False
             ctx.state.set_group(AP_GROUP, {k: v[keep] for k, v in apg.items()})
 
     # T7 count differences and write-offs
     adj = np.isin(mv_type, ["COUNT_ADJUSTMENT", "WRITE_OFF"])
-    for cc, v in sorted(_group_sum(mv_cc[adj], mv_val[adj]).items()):
-        j.add(
-            cc // 10**11,
-            "T7",
-            "Stock differences and write-offs",
-            "STOCK_COUNT",
-            None,
-            [(SHRINK, cc, -v), (INVENTORY, cc, v)],
-        )
+    (cc,), (v,) = _sum_by([mv_cc[adj]], [mv_val[adj]])
+    j.add(
+        cc // 10**11,
+        "T7",
+        "Stock differences and write-offs",
+        "STOCK_COUNT",
+        None,
+        [(SHRINK, cc, -v), (INVENTORY, cc, v)],
+    )
+
+    # T11 transfers received by stores: the value moves from the DC to the store cost center
+    tr = mv_type == "TRANSFER_IN"
+    (cc,), (v,) = _sum_by([mv_cc[tr]], [mv_val[tr]])
+    comp = cc // 10**11
+    j.add(
+        comp,
+        "T11",
+        "Stock transfers received",
+        "TRANSFER",
+        None,
+        [(INVENTORY, cc, v), (INVENTORY, dc_cost_center(comp), -v)],
+    )
 
     # T8 monthly operating expenses (last day of the month)
     tomorrow = ctx.day + dt.timedelta(days=1)
@@ -554,38 +678,115 @@ def post_day(ctx: Context) -> None:
         _opex(ctx, j, rev, cogs_m)
         meta["gl_rev_month"] = {}
         meta["gl_cogs_month"] = {}
+    if (tomorrow.month, tomorrow.day) == (1, 1):
+        meta[REVAL_META] = _revaluation_split(ctx)
     j.emit()
-    meta["gl_through"] = ctx.ordinal
+    meta["gl_through"] = d
+
+
+def _revaluation_split(ctx: Context) -> dict[str, int]:
+    """Value change per warehouse cost center when next year's standard cost takes effect tonight.
+
+    Same valuation as ``costs`` uses on January 1 (stock on hand and goods in transit, which stay
+    on the DC cost center until the store receives them), taken from the state at the end of
+    December 31, which is the state ``costs`` sees the next morning."""
+    w = ctx.world
+    net = w.network
+    std = ctx.state.group("std_cost")
+    stock = ctx.state.group("inv")
+    if not std or not stock or not stock["key"].size:
+        return {}
+    d = ctx.ordinal
+    slots = stock["key"] >> 20
+    prods = stock["key"] & ((1 << 20) - 1)
+    keys = [cost_center_of_slot(w, slots)]
+    company = net.company[slots]
+    qty = [stock["on_hand"]]
+    prod = [prods]
+    comp = [company]
+    tl = ctx.state.group("to_lines")
+    if tl and tl["store_key"].size:
+        transit = (tl["ship"] <= d) & (tl["recv"] > d)
+        t_comp = net.company[tl["store_key"][transit] >> 20]
+        keys.append(dc_cost_center(t_comp))
+        qty.append(tl["qty"][transit])
+        prod.append(tl["store_key"][transit] & ((1 << 20) - 1))
+        comp.append(t_comp)
+    cc, q, p, c = (np.concatenate(x) for x in (keys, qty, prod, comp))
+    value = np.zeros(cc.size, np.int64)
+    for k in range(1, 9):
+        m = (c == k) & (std[f"n{k}"][p] > 0)
+        if m.any():
+            value[m] = line_amount(std[f"n{k}"][p[m]] - std[f"c{k}"][p[m]], q[m])
+    (u,), (s,) = _sum_by([cc], [value])
+    return {str(a): int(b) for a, b in zip(u.tolist(), s.tolist()) if b}
+
+
+def _post_revaluation(ctx: Context, j: Journal) -> None:
+    """T10: the per-company revaluation of ``costs``, split over the warehouse cost centers.
+
+    A difference with the split taken the evening before (for example a first simulated day on
+    January 1) is booked on the DC cost center."""
+    totals = ctx.scratch.pop("revaluation", {})
+    split = ctx.state.meta.pop(REVAL_META, {})
+    if not totals:
+        return
+    by_cc: dict[int, int] = {}
+    for comp, total in sorted(totals.items()):
+        mine = {int(k): v for k, v in split.items() if int(k) // 10**11 == comp}
+        dc = int(dc_cost_center(comp))
+        mine[dc] = mine.get(dc, 0) + int(total) - sum(mine.values())
+        by_cc.update(mine)
+    cc = np.array(sorted(by_cc), dtype=np.int64)
+    v = np.array([by_cc[c] for c in cc.tolist()], dtype=np.int64)
+    j.add(
+        cc // 10**11,
+        "T10",
+        f"Standard cost revaluation {ctx.day.year}",
+        None,
+        None,
+        [(INVENTORY, cc, v), (PPV, cc, -v)],
+    )
 
 
 def _opex(ctx: Context, j: Journal, rev: dict, cogs: dict) -> None:
     """Operating expenses per cost center: gross margin minus a target contribution, split into
     salaries, rent and energy (energy follows the season); head offices cost 2% of revenue."""
     month = ctx.day.month
-    by_company: dict[int, int] = defaultdict(int)
-    for cc_s, r in sorted(rev.items(), key=lambda kv: int(kv[0])):
-        cc = int(cc_s)
-        comp = cc // 10**11
-        by_company[comp] += r
-        if r <= 0:
-            continue
-        margin = r - cogs.get(cc_s, 0)
-        target = CONTRIBUTION * (0.8 + 0.4 * float(keyed_unit(ctx.seed, "opex.target", cc, ctx.ordinal)[0]))
-        opex = max(int(margin - target * r), int(0.05 * r))
-        energy = int(opex * OPEX_SPLIT["energy"] * ENERGY_SEASON[month - 1] / 1.06)
-        rent = int(opex * OPEX_SPLIT["rent"])
-        salaries = opex - energy - rent
-        lines = [(SALARIES, cc, salaries), (RENT, cc, rent), (ENERGY, cc, energy)]
-        lines.append((BANK, int(hq_cost_center(comp)), -(salaries + rent + energy)))
-        j.add(comp, "T8", f"Operating expenses {ctx.day:%Y-%m}", None, None, lines)
-    for comp, r in sorted(by_company.items()):
-        hq = int(hq_cost_center(comp))
-        v = int(r * OPEX_HQ)
-        j.add(
-            comp,
-            "T8",
-            f"Head office expenses {ctx.day:%Y-%m}",
-            None,
-            None,
-            [(SALARIES, hq, v), (BANK, hq, -v)],
-        )
+    items = sorted(((int(k), int(v)) for k, v in rev.items()), key=lambda kv: kv[0])
+    if not items:
+        return
+    cc = np.array([k for k, _ in items], dtype=np.int64)
+    r = np.array([v for _, v in items], dtype=np.int64)
+    comp = cc // 10**11
+    margin = r - np.array([int(cogs.get(str(k), 0)) for k in cc.tolist()], dtype=np.int64)
+    target = CONTRIBUTION * (0.8 + 0.4 * keyed_unit(ctx.seed, "opex.target", cc, ctx.ordinal))
+    opex = np.maximum(np.trunc(margin - target * r), np.trunc(0.05 * r)).astype(np.int64)
+    energy = np.trunc(opex * OPEX_SPLIT["energy"] * ENERGY_SEASON[month - 1] / 1.06).astype(np.int64)
+    rent = np.trunc(opex * OPEX_SPLIT["rent"]).astype(np.int64)
+    salaries = opex - energy - rent
+    pos = r > 0
+    j.add(
+        comp[pos],
+        "T8",
+        f"Operating expenses {ctx.day:%Y-%m}",
+        None,
+        None,
+        [
+            (SALARIES, cc[pos], salaries[pos]),
+            (RENT, cc[pos], rent[pos]),
+            (ENERGY, cc[pos], energy[pos]),
+            (BANK, hq_cost_center(comp[pos]), -opex[pos]),
+        ],
+    )
+    (companies,), (company_rev,) = _sum_by([comp], [r])
+    v = np.trunc(company_rev * OPEX_HQ).astype(np.int64)
+    hq = hq_cost_center(companies)
+    j.add(
+        companies,
+        "T8",
+        f"Head office expenses {ctx.day:%Y-%m}",
+        None,
+        None,
+        [(SALARIES, hq, v), (BANK, hq, -v)],
+    )
