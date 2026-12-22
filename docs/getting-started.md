@@ -6,17 +6,22 @@ business every night.
 
 ## Install in Microsoft Fabric
 
-Create a **Python notebook** (not a Spark notebook) in the workspace you want to use and run two cells:
+Create a **Python notebook** (not a Spark notebook) in the workspace you want to use, paste this
+cell and run it:
 
 ```python
-%pip install --no-deps https://github.com/basland/ms-fabric-live-dummy-data/releases/download/v0.1.0/brick_and_batch-0.1.0-py3-none-any.whl
+import urllib.request
+
+URL = "https://raw.githubusercontent.com/basland/ms-fabric-live-dummy-data/main/fabric_setup.py"
+exec(urllib.request.urlopen(URL).read().decode())
+setup(scale_factor=1)
 ```
 
-```python
-import brick_and_batch
-
-brick_and_batch.install(scale_factor=1)
-```
+The cell loads [fabric_setup.py](../fabric_setup.py) from GitHub. `setup()` downloads the package and calls
+`brick_and_batch.install()` with the options you give it; nothing has to be uploaded or installed with
+`%pip`. It takes the newest release, or the development version (`main`) while there is no release.
+`setup(version="0.1.0")` or `setup(version="main")` picks one yourself. The workspace needs outbound
+access to `github.com`, `codeload.github.com` and `raw.githubusercontent.com`.
 
 `install()`:
 
@@ -84,7 +89,7 @@ the lock (`None` when no run is active), the log of the last run and the row cou
 Use `status(with_counts=False)` to skip the counts.
 
 `status()`, `upgrade()`, `uninstall()` and `reset()` need the package in the notebook session: run the
-`%pip install` cell first. `upgrade()`, `uninstall()` and `reset()` take a `lakehouse_name` when you
+setup lines with `download()` instead of `setup(...)`, then `import brick_and_batch`. `upgrade()`, `uninstall()` and `reset()` take a `lakehouse_name` when you
 did not use the default one.
 
 ## Run it locally
@@ -108,8 +113,8 @@ schemas in the lakehouse are left alone. It cannot be undone.
 new rate. (The clean values underneath are the same for the same seed, so you can compare a clean
 and a dirty installation row by row.)
 
-**How do I upgrade?** Install the new wheel with `%pip install --no-deps ...` and call
-`brick_and_batch.upgrade()`. A new release that changes generated data (a new *world version*) is
+**How do I upgrade?** Run the setup cell again; it keeps the installed parameters that you leave out. Or run
+`download()` and then `brick_and_batch.upgrade()`. A new release that changes generated data (a new *world version*) is
 refused unless you pass `reset=True`, which starts over with the same parameters. History cannot be
 continued with another world: existing customers, products and stores would change their names,
 addresses and numbers on the next update.

@@ -22,20 +22,19 @@ richer and messier than AdventureWorks or Wide World Importers, and it keeps mov
 
 ## Quickstart (Microsoft Fabric)
 
-In a **Python notebook** in your workspace ([notebooks/install_brick_and_batch.ipynb](notebooks/install_brick_and_batch.ipynb)):
+Create an empty **Python notebook** (not Spark) in your workspace, paste this cell and run it:
 
 ```python
-%pip install --no-deps https://github.com/basland/ms-fabric-live-dummy-data/releases/download/v0.1.0/brick_and_batch-0.1.0-py3-none-any.whl
+import urllib.request
+
+URL = "https://raw.githubusercontent.com/basland/ms-fabric-live-dummy-data/main/fabric_setup.py"
+exec(urllib.request.urlopen(URL).read().decode())
+setup(scale_factor=1)
 ```
 
-```python
-import brick_and_batch
-
-brick_and_batch.install(scale_factor=1)
-```
-
-This creates the lakehouse `BrickAndBatch`, a managed notebook with a daily schedule (02:00
-Europe/Amsterdam) and starts the seed run. See [Getting started](docs/getting-started.md).
+This downloads the package from GitHub, creates the lakehouse `BrickAndBatch`, a managed notebook with a daily schedule (02:00
+Europe/Amsterdam) and starts the seed run. The same cell is in
+[notebooks/install_brick_and_batch.ipynb](notebooks/install_brick_and_batch.ipynb). See [Getting started](docs/getting-started.md).
 
 ## Parameters
 
