@@ -20,6 +20,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import json
+import os
 import queue
 import threading
 import time
@@ -47,7 +48,7 @@ from brick_and_batch.runner.files import Lock, LockedError, Progress, StateFiles
 from brick_and_batch.runner.partitions import MonthLookup
 from brick_and_batch.runner.profile import Profile
 from brick_and_batch.runner.recovery import recover
-from brick_and_batch.runner.slices import SlicePool
+from brick_and_batch.runner.slices import MAX_THREADS, SlicePool
 from brick_and_batch.schema.registry import Table
 from brick_and_batch.sim.frame import DayOutput, to_arrow
 from brick_and_batch.sim.state import State
@@ -328,6 +329,8 @@ def run(
                     pool = SlicePool(_slice_factory(simulation_factory), cfg, max(workers, 1), snap)
                 else:
                     state = State.load(snap) if snap else sim.initial_state()
+                    if hasattr(sim, "threads"):
+                        sim.threads = min(MAX_THREADS, os.cpu_count() or 1)
             result.from_date = start
             log(
                 f"Generating {start} .. {end} ({(end - start).days + 1} days, chunks per {cfg.chunk_unit}) "

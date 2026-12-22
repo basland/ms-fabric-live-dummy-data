@@ -129,12 +129,12 @@ def test_business_names_rarely_repeat():
     """The business-name grammar is wide enough that names rarely repeat within a country (C13)."""
     for i, country in enumerate(COUNTRY_CODES, start=1):
         keys = make_id(i, np.arange(1, 2001))
-        names = business_names(42, country, keys)
+        names = business_names(42, country, keys).to_pylist()
         counts = collections.Counter(names)
         assert sum(counts[n] > 1 for n in names) / len(names) < 0.05, country
-        assert business_names(42, country, keys[:50]) == names[:50]
+        assert business_names(42, country, keys[:50]).to_pylist() == names[:50]
     keys = make_id(3, np.arange(1, 20_001))
-    names = business_names(42, "DE", keys)
+    names = business_names(42, "DE", keys).to_pylist()
     counts = collections.Counter(names)
     assert sum(counts[n] > 1 for n in names) / len(names) < 0.06
 

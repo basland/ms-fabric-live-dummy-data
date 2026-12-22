@@ -82,6 +82,21 @@ process, with identical data; the simulation itself is 2.6 times faster. Germany
 work, which bounds the gain. The main process then peaks at 1.8 GB; every worker builds its own
 world, so all processes together use about 9 GB.
 
+Within a company the store day (receipts, lines, prices) runs in **blocks of stores**, in up to four
+threads per worker; spare cores go to the workers with the most work. Drawing and pricing a block is
+independent of the other stores. Ids, stock movements, invoices and planned returns are booked in
+store order afterwards, so neither the blocks nor the number of threads change the data (tested).
+Everything else a company does (purchasing, replenishment, finance, CRM) stays in one thread.
+
+Measured locally for Germany at scale factor 400, a normal weekday: 4.0 s before store blocks, 2.5 s
+with blocks and one thread, 1.95 s with four threads; eight threads give nothing more.
+
+Text columns (names, addresses, e-mails, business numbers) are built as whole Arrow columns
+(`core/text.py`), and the customers, CRM accounts and loyalty members of day one are rendered in
+blocks on the same threads. Day one of Germany at scale factor 100 went from 10 s to 2.2 s. A whole
+seed run of two weeks at scale factor 100 with 8 workers went from 56 s to 43 s (simulation from 30 s
+to 17 s); merges and maintenance are now the larger part. Scale factor 1 runs as fast as before.
+
 Writes overlap with the simulation in every mode: a writer thread appends, merges and commits chunk
 N while chunk N+1 is simulated.
 
@@ -129,9 +144,9 @@ Files/_generator/
   config.json              locked parameters, versions, item ids
   lock.json                lease lock
   progress/00000012.json   commit points (the last 10 are kept)
-  snapshots/00000012/      state snapshots (the last 3 are kept)
+  snapshots/00000012/      state snapshots (the last 2 are kept)
   runs/<run id>.json       run logs (the last 30 are kept)
-  package/<version>/       the package used by the scheduled notebook
+  package/<version>-<hash>/  the package used by the scheduled notebook
 ```
 
 ## Source realism

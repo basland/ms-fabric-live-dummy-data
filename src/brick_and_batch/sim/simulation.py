@@ -109,6 +109,7 @@ class BrickAndBatchSimulation:
         self.tables: list[Table] = list(TABLES.values())
         self._dup_parent: set[int] = set()
         self.process_seconds: dict[str, float] = {}  # cumulative seconds per process (run profile)
+        self.threads = 1  # set by the runner: threads for work that is independent per store
         # set by the runner: turns a large part of the day's rows into an Arrow table right away
         self.convert: Callable[[str, dict], pa.Table] | None = None
 
@@ -120,7 +121,7 @@ class BrickAndBatchSimulation:
     def simulate_day(self, state: State, day: dt.date) -> DayOutput:
         self.world.check_day(day)
         out = DayOutput(convert=self.convert)
-        ctx = Context(self.world, state, day, out)
+        ctx = Context(self.world, state, day, out, threads=self.threads)
         seconds = self.process_seconds
         for process in PROCESSES:
             t0 = time.perf_counter()

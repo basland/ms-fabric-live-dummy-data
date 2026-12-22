@@ -14,9 +14,11 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
+import pyarrow as pa
 
 from brick_and_batch.core.ids import dc_code, make_id, store_code
 from brick_and_batch.core.rng import keyed_int, keyed_unit, keyed_weighted
+from brick_and_batch.core.text import by_group
 from brick_and_batch.world.geo import COUNTRIES, COUNTRY_CODES
 from brick_and_batch.world.people import addresses, place_lists
 
@@ -126,18 +128,14 @@ def build_network(seed: int, store_scale: float = 1.0) -> Network:
 
     ids = make_id(company, number)
     city_index = np.array([r["city"] for r in rows], dtype=np.int64)
-    street, house, postal, city = [], [], [], []
-    for c in COUNTRY_CODES:
-        m = np.nonzero(np.array([r["country"] == c for r in rows]))[0]
+
+    def part(country: int, m: np.ndarray) -> dict[str, pa.Array]:
+        c = COUNTRY_CODES[country]
         a = addresses(seed, c, ids[m], 0, industrial=True, city_index=city_index[m], salt="warehouse.address")
-        for k, i in enumerate(m):
-            rows[i]["addr"] = (a.street[k], a.house_number[k], a.postal_code[k], a.city[k])
-    for r in rows:
-        s, h, p, ci = r["addr"]
-        street.append(s)
-        house.append(h)
-        postal.append(p)
-        city.append(ci)
+        return {"street": a.street, "house": a.house_number, "postal": a.postal_code, "city": a.city}
+
+    columns = by_group([COUNTRY_CODES.index(r["country"]) for r in rows], part)
+    street, house, postal, city = (columns[k].to_pylist() for k in ("street", "house", "postal", "city"))
     codes = [dc_code(r["country"]) if r["dc"] else store_code(r["country"], r["number"]) for r in rows]
     names = [f"Brick & Batch DC {ci}" if r["dc"] else f"Brick & Batch {ci}" for r, ci in zip(rows, city)]
     # disambiguate stores in the same city

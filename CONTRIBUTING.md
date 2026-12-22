@@ -65,7 +65,7 @@ The wheel is the published format: it is self-contained (package data is loaded 
   fingerprints prove it.
 
 Existing installations refuse to upgrade across a `WORLD_VERSION` change unless the user resets
-(`upgrade(reset=True)`) or explicitly allows it.
+(`upgrade(reset=True)`).
 
 ## Releasing
 
@@ -74,7 +74,12 @@ Existing installations refuse to upgrade across a `WORLD_VERSION` change unless 
 2. If generated data changed since the last release, `WORLD_VERSION` must have been bumped; the
    golden-fingerprint test (`tests/integration/test_golden.py`) fails otherwise. Regenerate the
    fingerprints after an intended change with `UPDATE_GOLDEN=1 pytest tests/integration/test_golden.py`.
-3. Commit, tag `v0.1.0` and push the tag. The release workflow builds and tests the wheel and the
+3. Check that `tests/data/golden_fingerprints.json` has fingerprints for `linux-x86_64`; the release
+   workflow fails without them. They can only be recorded on Linux: copy them from the
+   `fingerprints-ubuntu-latest` artifact of the CI job `determinism`.
+4. Update the wheel links in the README, `docs/getting-started.md` and the quickstart notebook to the
+   new version (tested).
+5. Commit, tag `v0.1.0` and push the tag. The release workflow builds and tests the wheel and the
    sdist and publishes a GitHub Release with the wheel, the sdist, the quickstart notebook and the
    changelog excerpt.
-4. PyPI publishing will follow later via trusted publishing.
+6. PyPI publishing will follow later via trusted publishing.

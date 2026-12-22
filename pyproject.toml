@@ -30,7 +30,7 @@ classifiers = [
 dependencies = [
     "numpy>=1.24",
     "pyarrow>=14",
-    "deltalake>=0.18",
+    "deltalake>=1.1",
 ]
 
 [project.optional-dependencies]

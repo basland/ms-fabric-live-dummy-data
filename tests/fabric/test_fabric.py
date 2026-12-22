@@ -47,7 +47,7 @@ class FakeFabric:
                 item["properties"] = {"defaultSchema": "dbo"} if self.schemas else {}
             self.items[kind].append(item)
             return Response(201, {}, item)
-        if parts[0] == "workspaces" and len(parts) == 4 and parts[2] == "lakehouses":
+        if method == "GET" and len(parts) == 4 and parts[2] == "lakehouses":
             return Response(200, {}, next(i for i in self.items["lakehouses"] if i["id"] == parts[3]))
         if "updateDefinition" in path:
             return Response(200, {}, None)
@@ -529,3 +529,76 @@ def test_install_sizes_the_notebook_and_the_workers(tmp_path):
         _install(fake, tmp_path, run_now=False, history_start_date=None, vcores=12)
     assert json.loads(render_notebook(scale_factor=10))["cells"][0]["cell_type"] == "markdown"
     assert '"vCores": 16' in "".join(json.loads(render_notebook(scale_factor=1000))["cells"][0]["source"])
+
+
+def _manage_kw(fake, tmp_path):
+    fs = FakeFs(tmp_path)
+    return {
+        "client": _client(fake),
+        "workspace_id": WS,
+        "files_factory": lambda w, lh_id: LakehouseFiles(w, lh_id, fs=fs),
+        "log": lambda m: None,
+    }
+
+
+def test_uninstall_is_idempotent_and_keeps_the_data(tmp_path):
+    fake = FakeFabric()
+    _install(fake, tmp_path, run_now=False, seed=5)
+    kw = {"client": _client(fake), "workspace_id": WS, "log": lambda m: None}
+    assert len(inst.uninstall(**kw)["removed"]) == 2  # schedule and notebook
+    assert not fake.items["notebooks"] and not any(fake.schedules.values())
+    assert len(fake.items["lakehouses"]) == 1 and _config(tmp_path)["seed"] == 5
+    assert inst.uninstall(**kw) == {"removed": []}
+    _install(fake, tmp_path, run_now=False, history_start_date=None)  # continues the installation
+    assert len(fake.items["notebooks"]) == 1 and _config(tmp_path)["seed"] == 5
+    assert len(inst.uninstall(delete_lakehouse=True, **kw)["removed"]) == 3
+    assert not fake.items["lakehouses"]
+    assert inst.uninstall(delete_lakehouse=True, **kw) == {"removed": []}
+
+
+def test_reset_is_confirmed_and_idempotent(tmp_path):
+    fake = FakeFabric()
+    kw = _manage_kw(fake, tmp_path)
+    res = _install(fake, tmp_path, run_now=False)
+    for folder in ("erp/customer", "crm/account", "dbo/mine"):
+        (tmp_path / "Tables" / folder).mkdir(parents=True)
+    with pytest.raises(ValueError, match="confirm=True"):
+        inst.reset(**kw)
+    assert (tmp_path / "Tables/erp").exists() and fake.schedules[res["notebook_id"]]
+    for _ in range(2):
+        assert inst.reset(confirm=True, **kw) == {"reset": True}
+        assert [p.name for p in (tmp_path / "Tables").iterdir()] == ["dbo"]  # only its own schemas
+        assert not (tmp_path / "Files/_generator").exists()
+        assert not fake.schedules[res["notebook_id"]]  # no nightly run without state
+    _install(fake, tmp_path, run_now=False, seed=9)
+    assert _config(tmp_path)["seed"] == 9 and len(fake.schedules[res["notebook_id"]]) == 1
+
+
+def test_nothing_is_deleted_under_a_running_job(tmp_path):
+    fake = FakeFabric()
+    kw = _manage_kw(fake, tmp_path)
+    res = _install(fake, tmp_path)
+    (tmp_path / "Tables/erp/customer").mkdir(parents=True)
+    with pytest.raises(inst.InstallError, match="in progress"):
+        inst.reset(confirm=True, **kw)
+    kw.pop("files_factory")
+    with pytest.raises(inst.InstallError, match="in progress"):
+        inst.uninstall(delete_lakehouse=True, **kw)
+    assert fake.schedules[res["notebook_id"]] and fake.items["notebooks"] and fake.items["lakehouses"]
+    assert (tmp_path / "Tables/erp/customer").exists() and _config(tmp_path)
+    fake.jobs[res["notebook_id"]][0]["status"] = "Cancelled"
+    assert len(inst.uninstall(**kw)["removed"]) == 2
+
+
+def test_status_in_fabric(tmp_path, monkeypatch):
+    monkeypatch.setattr(inst.runtime, "default_lakehouse_mount", lambda: str(tmp_path))
+    assert inst.status()["installed"] is False
+    with pytest.raises(inst.InstallError, match=r"install\(\)"):
+        inst.run()
+    _install(FakeFabric(), tmp_path, run_now=False, seed=5)
+    st = inst.status(with_counts=False)
+    assert st["installed"] and st["parameters"]["seed"] == 5
+    assert (st["last_completed_date"], st["lock"], st["last_run"]) == (None, None, None)
+    monkeypatch.setattr(inst.runtime, "default_lakehouse_mount", lambda: None)
+    with pytest.raises(inst.InstallError, match="default lakehouse"):
+        inst.status()

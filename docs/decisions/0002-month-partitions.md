@@ -46,4 +46,4 @@ are partitioned on it. Master and reference tables stay unpartitioned.
   F2 to F32 after compaction.
 - Consumers see one extra column. Filtering on it prunes partitions in Spark, the SQL endpoint and
   Direct Lake.
-- A second partition level (company) is only considered above scale factor 1,000 (M11.4).
+- A second partition level (company) is only considered above scale factor 1,000.

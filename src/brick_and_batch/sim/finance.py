@@ -32,6 +32,7 @@ import datetime as dt
 from typing import Any
 
 import numpy as np
+import pyarrow as pa
 
 from brick_and_batch.core.clock import US_PER_SECOND, local_instant
 from brick_and_batch.core.ids import allocate_ids_by_company, document_number, make_id, rank_in_group
@@ -187,6 +188,8 @@ def _col(ctx: Context, table: str, name: str, fill: Any = 0) -> np.ndarray:
         v = p.get(name, fill)
         if isinstance(v, Masked):
             v = np.where(v.mask, fill, v.values)
+        if isinstance(v, pa.Array):
+            v = v.to_numpy(zero_copy_only=False)
         if v is None:
             v = [fill] * n
         if np.ndim(v) == 0 and not isinstance(v, (list, tuple)):
@@ -207,7 +210,7 @@ def _len(part: dict) -> int:
     for v in part.values():
         if isinstance(v, Masked):
             return len(v.values)
-        if isinstance(v, (np.ndarray, list, tuple)):
+        if isinstance(v, (np.ndarray, list, tuple, pa.Array)):
             return len(v)
     return 0
 
@@ -217,15 +220,39 @@ def _sum_by(keys: list[np.ndarray], values: list[np.ndarray]) -> tuple[list[np.n
     n = np.asarray(keys[0]).size
     if not n:
         return [np.zeros(0, np.int64) for _ in keys], [np.zeros(0, np.int64) for _ in values]
-    stacked = np.stack([np.asarray(k, dtype=np.int64) for k in keys], axis=1)
-    uniq, inverse = np.unique(stacked, axis=0, return_inverse=True)
-    inverse = inverse.ravel()
+    # number the tuples in sort order: every key becomes its rank among the key's distinct values
+    code = np.zeros(n, np.int64)
+    levels = []
+    for k in keys:
+        level, rank = _ranks(np.asarray(k, dtype=np.int64))
+        code = code * level.size + rank
+        levels.append(level)
+    codes, inverse = _ranks(code)
+    uniq = []
+    rest = codes
+    for level in reversed(levels):
+        rest, rank = np.divmod(rest, level.size)
+        uniq.append(level[rank])
+    uniq.reverse()
     sums = []
     for v in values:
-        s = np.zeros(uniq.shape[0], np.int64)
+        s = np.zeros(codes.size, np.int64)
         np.add.at(s, inverse, np.asarray(v, dtype=np.int64))
         sums.append(s)
-    return [uniq[:, i] for i in range(len(keys))], sums
+    return uniq, sums
+
+
+def _ranks(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """``np.unique(values, return_inverse=True)``, without sorting when the values are close together."""
+    lo = int(values.min())
+    span = int(values.max()) - lo + 1
+    if span > 4 * values.size + 1024:
+        uniq, inverse = np.unique(values, return_inverse=True)
+        return uniq, inverse.ravel()
+    offset = values - lo
+    present = np.zeros(span, bool)
+    present[offset] = True
+    return np.flatnonzero(present) + lo, (np.cumsum(present) - 1)[offset]
 
 
 def _accumulate(acc: dict, cc: np.ndarray, values: np.ndarray) -> None:

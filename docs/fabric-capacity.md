@@ -2,7 +2,7 @@
 
 Which Fabric capacity and notebook size you need for each scale factor. The guidance combines what
 Microsoft documents, what we measured locally, and assumptions that still have to be confirmed on a
-real capacity (backlog items M2.6, M9.1 and M9.5). Treat the numbers as starting points, not
+real capacity (listed at the end). Treat the numbers as starting points, not
 guarantees.
 
 ## What Microsoft documents
@@ -24,8 +24,7 @@ guarantees.
   an F2).
 
 Below we **assume** Python notebooks behave like Spark: 2 vCores = 1 CU, background smoothing over 24
-hours, and the default 8 GB of memory per vCore (16 GB / 2 vCores). This must be verified on F2
-(M1b spikes).
+hours. The 8 GB of memory per vCore is measured (15.6 GB at 2 vCores, 126 GB at 16).
 
 ## What we measured on Fabric (F2, November 2026)
 
@@ -67,6 +66,9 @@ history in one notebook job. Rows are new rows; patches are updates of earlier r
   A year takes about four runs (3.5-4 hours); peak memory grows with the size of the month
   partitions the merges rewrite, so watch the run log beyond 90 days.
 
+The scale factor 1,000 runs predate store blocks and whole-column text building (see
+[how it works](how-it-works.md)); the simulation part should now be faster.
+
 ## What we measured (locally, Apple silicon, 10 cores, 32 GB)
 
 After the optimisation work of November 2026 (month partitions, pruned MERGE, writer thread,
@@ -99,7 +101,7 @@ Fabric runs are expected to be 2-3x slower than the local numbers (fewer, slower
 | 10 | 2 (default) | 3-7 GB (of 16 GB) | 30-60 min | 1-4 min incl. start | ~0.1 | **F2** |
 | 100 | 16 (set by the managed notebook; all vCores simulate company slices) | estimated 30-60 GB (of 128 GB) | 3-6 h (over several runs with the 100-minute time budget) | 3-8 min incl. start | ~0.5-1 (seed: ~30-50 in total) | **F8** minimum, **F16** comfortable |
 | 1,000 | 16 (`install(vcores=...)` for more) | measured: 34 GB (30 days), 45 GB (90 days) of 126 GB | F16: 90 days in 69 min (measured); the default 30 days about 30 min (estimate from it) | 2-5 min incl. start (estimate) | 9 CU-hours for the 90-day seed | **F8** minimum, **F16** comfortable |
-| 10,000-200,000 | | | | | | v0.2 parallel slices; capacity scales with the number of slices (F64 and up) |
+| 10,000-200,000 | | | | | | not supported by the current engine, see [scale factors](scale-factors.md) |
 
 How to read this:
 - **CU-hours per night** = notebook vCores / 2 x run hours (assumption above). An F2 has 48
@@ -121,6 +123,6 @@ How to read this:
 
 1. Python notebook CU consumption and smoothing class (Capacity Metrics app after a few nightly runs).
 2. Whether F2 accepts 4- and 16-vCore Python sessions.
-3. Seed and nightly durations at scale factor 10 and 100 on F2, F4 and F16 (M9.1); scale factor 1
-   is measured above.
+3. Seed and nightly durations at scale factor 10 and 100; scale factors 1 and 1,000 are measured
+   above.
 4. Peak memory at scale factor 10 on Fabric: locally it fits the default 2-vCore size (16 GB).

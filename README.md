@@ -48,12 +48,14 @@ Europe/Amsterdam) and starts the seed run. See [Getting started](docs/getting-st
 
 ## Scale and runtimes
 
-Measured locally (Apple silicon); Fabric F2 numbers follow after the end-to-end validation.
+| Scale factor | Rows per year | Seed run on Fabric | Seed run on a laptop (Apple silicon) |
+|-------------:|--------------:|--------------------|--------------------------------------|
+| 1 | ~29 M | 3 years in 18 min (F2, 2 vCores) | 1 year in 86 s |
+| 10 | ~160 M | not measured | 3 years in 13 min |
+| 100 | ~1.6 B | not measured | 2 weeks in 43 s (8 workers) |
+| 1,000 | ~16 B | 90 days in 69 min (F16, 16 vCores) | |
 
-| Scale factor | Seed run, one year of history | Nightly run | Rows per year |
-|-------------:|------------------------------:|------------:|--------------:|
-| 1 | 2.4 min | 2.4 s | ~29 M |
-| 10 | ~7 min (90 days: 2 min) | 4 s | ~170 M |
+Details and nightly runs: [Fabric capacity](docs/fabric-capacity.md).
 
 About 5 M rows are master data and assortment (35,000 products in ~60 stores) and do not grow with
 the scale factor. At scale factor 1 a year has 2.5 M store receipt lines; the maximum scale factor
@@ -88,7 +90,7 @@ Full details: [data dictionary (erp)](docs/data-dictionary/erp.md), [data dictio
 ## Run locally
 
 ```bash
-pip install brick-and-batch   # or the wheel from a release
+pip install <wheel from the GitHub release>
 brick-and-batch run --target local_lakehouse --scale 1 --start 2025-01-01
 brick-and-batch status --target local_lakehouse
 ```

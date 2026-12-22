@@ -26,5 +26,12 @@ First version of Brick & Batch (world version 1).
   business model, scenarios, how it works).
 - Local development environment mirroring Fabric Runtime 2.0 (Python 3.13, Spark 4.1.1, Delta Lake
   4.2, Java 21) with Spark read-back tests.
-- CI (lint, tests on Python 3.10-3.13, Fabric pins, deltalake 0.x, wheel, Spark, docs drift) and a
-  release workflow.
+- Store sales run in blocks of stores, in threads when cores are free; faster ledger grouping and
+  receipt numbers. The generated data is unchanged.
+- Names, addresses, e-mails and numbers are built as whole columns: the first day of a large scale
+  factor is about four times faster. The generated data is unchanged.
+- `reset()` and `uninstall()` refuse to delete anything under a running job; `reset()` also removes the
+  schedule, so no nightly run starts without state; `status()` reports when nothing is installed.
+- Needs deltalake 1.1 or newer (the managed Fabric notebook has 1.5).
+- CI (lint, tests on Python 3.10-3.13, Fabric pins, the oldest supported deltalake, wheel, Spark, docs
+  drift) and a release workflow.

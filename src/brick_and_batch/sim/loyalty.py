@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pyarrow as pa
 
 from brick_and_batch.core.clock import US_PER_MINUTE, US_PER_SECOND, local_instant
 from brick_and_batch.core.ids import (
@@ -23,8 +24,10 @@ from brick_and_batch.core.ids import (
     rank_in_group,
 )
 from brick_and_batch.core.rng import keyed_int, keyed_unit
+from brick_and_batch.core.text import by_group, digits, join
 from brick_and_batch.sim import customers as cust
 from brick_and_batch.sim.context import Context
+from brick_and_batch.sim.frame import DayOutput
 from brick_and_batch.sim.fx import planning_rate
 from brick_and_batch.sim.purchasing import index_of
 from brick_and_batch.world import people
@@ -108,10 +111,12 @@ def enroll(ctx: Context) -> None:
     card = cust.loyalty_card_numbers(ctx.seed, g["id"][idx])
     opening = np.where(first, keyed_int(ctx.seed, "loyalty.opening", 0, 3000, accounts), 0)
     tier = np.where(opening >= 2500, 3, np.where(opening >= 800, 2, 1))
-    for lo in range(0, n, BLOCK):  # day one: in blocks, each converted to Arrow at once
+
+    def block(lo: int, out: DayOutput) -> None:
         b = slice(lo, min(n, lo + BLOCK))
         _emit_members(
             ctx,
+            out,
             g,
             idx[b],
             company[b],
@@ -124,6 +129,8 @@ def enroll(ctx: Context) -> None:
             sync_day[b],
             ts[b],
         )
+
+    ctx.map_out(block, range(0, n, BLOCK))  # day one: in blocks, each converted to Arrow at once
     if first and (opening > 0).any():
         m = opening > 0
         _transactions(
@@ -151,28 +158,28 @@ def enroll(ctx: Context) -> None:
     )
 
 
-BLOCK = 250_000  # members rendered per block (day one enrols the whole existing base)
+BLOCK = 100_000  # members rendered per block (day one enrols the whole existing base)
 
 
-def _emit_members(ctx, g, idx, company, contacts, accounts, seq, card, opening, tier, sync_day, ts) -> None:
+def _emit_members(
+    ctx, out, g, idx, company, contacts, accounts, seq, card, opening, tier, sync_day, ts
+) -> None:
     n = idx.size
-    first_name, last_name, email = [None] * n, [None] * n, [None] * n
-    for c in np.unique(company):
-        m = np.nonzero(company == c)[0]
-        k = g["name_key"][idx][m]
-        p = people.persons(ctx.seed, COUNTRY_CODES[int(c) - 1], k)
+    seed = ctx.seed
+
+    def person(c: int, rows: np.ndarray) -> dict[str, pa.Array]:
+        k = g["name_key"][idx[rows]]
+        p = people.persons(seed, COUNTRY_CODES[c - 1], k)
         # the e-mail the ERP has for the customer (same rule, name key and contact version)
-        mails = people.customer_emails(ctx.seed, p.first_name, p.last_name, k, g["contact_ver"][idx][m])
-        for j, i in enumerate(m.tolist()):
-            first_name[i], last_name[i], email[i] = p.first_name[j], p.last_name[j], mails[j]
-    ctx.out.add_rows(
+        mails = people.customer_emails(seed, p.first_name, p.last_name, k, g["contact_ver"][idx[rows]])
+        return {"first_name": p.first_name, "last_name": p.last_name, "email": mails}
+
+    out.add_rows(
         "crm.contact",
         {
             "contact_id": contacts,
             "contact_guid": guids(ctx.seed, "contact", contacts),
-            "first_name": first_name,
-            "last_name": last_name,
-            "email": email,
+            **by_group(company, person),
             "erp_customer_number": customer_number(company, seq),
             "is_loyalty_member": np.ones(n, bool),
             "statecode": np.zeros(n, np.int64),
@@ -180,13 +187,13 @@ def _emit_members(ctx, g, idx, company, contacts, accounts, seq, card, opening, 
             "modified_on": ts,
         },
     )
-    ctx.out.add_rows(
+    out.add_rows(
         "crm.loyalty_account",
         {
             "loyalty_account_id": accounts,
             "loyalty_account_guid": guids(ctx.seed, "loyalty_account", accounts),
             "contact_id": contacts,
-            "card_number": [f"BB{int(x)}" for x in card],
+            "card_number": join("BB", digits(card, 10)),
             "tier": tier,
             "points_balance": opening,
             "enrolled_on": sync_day,
@@ -234,7 +241,7 @@ def collect(ctx: Context) -> None:
                 "points": pts,
                 "date": np.full(int(member.sum()), d),
                 "release": sales["release"][member] + 1,
-                "receipt": np.array(list(sales["receipt"]), dtype=object)[member],
+                "receipt": sales["receipt"].filter(pa.array(member)).to_numpy(zero_copy_only=False),
                 "store": sales["store"][member].astype(object),
             },
         )
@@ -253,7 +260,7 @@ def collect(ctx: Context) -> None:
                 "slot": sales["slot"][claim].astype(np.int64),
                 "total": sales["total"][claim],
                 "day": d + keyed_int(ctx.seed, "loyalty.claim.day", 1, 15, ids[claim]),
-                "receipt": np.array(list(sales["receipt"]), dtype=object)[claim],
+                "receipt": sales["receipt"].filter(pa.array(claim)).to_numpy(zero_copy_only=False),
                 "store": sales["store"][claim].astype(object),
                 "date": np.full(n, d),
             },

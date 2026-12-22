@@ -37,6 +37,10 @@ class InstallError(RuntimeError):
     pass
 
 
+class NotInstalledError(InstallError):
+    pass
+
+
 # -- helpers --------------------------------------------------------------------------------------
 
 
@@ -203,6 +207,22 @@ def _requested_config(
     return installed.replace(**given, world_version=WORLD_VERSION)
 
 
+def _refuse_active_run(client: FabricClient, ws: str, nb: dict[str, Any] | None, action: str) -> None:
+    if nb is not None and _active_jobs(client, ws, nb["id"]):
+        raise InstallError(
+            f"A run of '{nb['displayName']}' is in progress; wait for it to finish (or cancel it in the "
+            f"Monitoring hub) before {action}."
+        )
+
+
+def _delete_schedules(client: FabricClient, ws: str, notebook_id: str) -> list[str]:
+    path = f"workspaces/{ws}/items/{notebook_id}/jobs/{JOB_TYPE}/schedules"
+    ids = [s["id"] for s in client.list(path)]
+    for schedule_id in ids:
+        client.delete(f"{path}/{schedule_id}")
+    return ids
+
+
 # -- install --------------------------------------------------------------------------------------
 
 
@@ -260,10 +280,7 @@ def install(
     nb = _find(client.list(f"workspaces/{ws}/notebooks"), nb_name)
     active = _active_jobs(client, ws, nb["id"]) if nb is not None else []
     if existing is not None and reset:
-        if active:
-            raise InstallError(
-                f"A run of '{nb_name}' is in progress; wait for it to finish (or cancel it) before reset=True."
-            )
+        _refuse_active_run(client, ws, nb, "reset=True")
         log("reset=True: deleting generated tables and generator state")
         _reset_files(files)
         existing = None
@@ -377,8 +394,13 @@ def _mount_config() -> dict[str, Any]:
     mount = runtime.default_lakehouse_mount()
     if mount is None:
         raise InstallError("No default lakehouse attached; run the managed notebook created by install().")
-    with open(Path(mount) / "Files" / STATE / "config.json", encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with open(Path(mount) / "Files" / STATE / "config.json", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise NotInstalledError(
+            "The generator is not installed in the default lakehouse; run install() first."
+        ) from None
 
 
 PARALLEL_FROM_SCALE = 10  # below, one process is faster than slices
@@ -435,10 +457,14 @@ def refresh_sql_metadata(workspace_id: str, lakehouse_id: str, client: FabricCli
 
 
 def status(*, with_counts: bool = True) -> dict[str, Any]:
-    """Status of the generator in the default lakehouse of the current notebook."""
+    """Status of the generator in the default lakehouse of the current notebook: locked parameters,
+    last completed date, days behind, lock, summary of the last run and row counts per table."""
     from brick_and_batch.api import status as local_status
 
-    cfg = _mount_config()
+    try:
+        cfg = _mount_config()
+    except NotInstalledError:
+        return {"installed": False, "target": "the default lakehouse"}
     target = OneLakeTarget(
         cfg["workspace_id"], cfg["lakehouse_id"], runtime.default_lakehouse_mount() or "/lakehouse/default"
     )
@@ -467,17 +493,19 @@ def uninstall(
     log: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     """Remove the schedule and the managed notebook of one lakehouse (and the lakehouse when asked).
-    Idempotent."""
+    Idempotent; refused while a run is in progress.
+
+    Without ``delete_lakehouse`` the tables and the generator state stay: a later ``install()``
+    continues where the last run stopped."""
     client = client or FabricClient()
     ws = workspace_id or runtime.workspace_id()
     removed = []
     lh = _find(client.list(f"workspaces/{ws}/lakehouses"), lakehouse_name)
     nb_name = notebook_name(lh["displayName"] if lh else lakehouse_name)
     nb = _find(client.list(f"workspaces/{ws}/notebooks"), nb_name)
+    _refuse_active_run(client, ws, nb, "uninstall()")
     if nb is not None:
-        for s in client.list(f"workspaces/{ws}/items/{nb['id']}/jobs/{JOB_TYPE}/schedules"):
-            client.delete(f"workspaces/{ws}/items/{nb['id']}/jobs/{JOB_TYPE}/schedules/{s['id']}")
-            removed.append(f"schedule {s['id']}")
+        removed += [f"schedule {s}" for s in _delete_schedules(client, ws, nb["id"])]
         client.delete(f"workspaces/{ws}/notebooks/{nb['id']}")
         removed.append(f"notebook {nb_name}")
     if delete_lakehouse and lh is not None:
@@ -501,15 +529,26 @@ def reset(
     lakehouse_name: str = "BrickAndBatch",
     *,
     client: FabricClient | None = None,
+    files_factory: Callable[[str, str], LakehouseFiles] | None = None,
+    workspace_id: str | None = None,
     log: Callable[[str], None] = print,
 ) -> dict[str, Any]:
-    """Delete all erp/crm tables and the generator state. Run install() again afterwards."""
+    """Delete all erp/crm tables and the generator state. Run install() again afterwards.
+    Idempotent; refused while a run is in progress.
+
+    The schedule is removed too (``install()`` creates it again): without the state every nightly
+    run would fail."""
     if not confirm:
         raise ValueError(
             "reset() deletes all generated tables and the generator state; call reset(confirm=True)."
         )
     client = client or FabricClient()
-    _, _, files = _state_for(lakehouse_name, client, runtime.workspace_id())
+    ws = workspace_id or runtime.workspace_id()
+    lh, _, files = _state_for(lakehouse_name, client, ws, files_factory)
+    nb = _find(client.list(f"workspaces/{ws}/notebooks"), notebook_name(lh["displayName"]))
+    _refuse_active_run(client, ws, nb, "reset()")
+    if nb is not None:
+        _delete_schedules(client, ws, nb["id"])
     _reset_files(files)
     log("Deleted the erp and crm tables and the generator state. Run install() to start over.")
     return {"reset": True}

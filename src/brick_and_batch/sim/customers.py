@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 
 import numpy as np
+import pyarrow as pa
 
 from brick_and_batch.core.clock import US_PER_SECOND, local_instant
 from brick_and_batch.core.ids import (
@@ -23,9 +24,10 @@ from brick_and_batch.core.ids import (
 )
 from brick_and_batch.core.money import float_to_units
 from brick_and_batch.core.rng import Stream, keyed_int, keyed_unit, keyed_weighted
+from brick_and_batch.core.text import by_group, digits, join, pick, strings, where
 from brick_and_batch.schema.code_lists import CODE_LISTS
 from brick_and_batch.sim.context import Context
-from brick_and_batch.sim.frame import Masked
+from brick_and_batch.sim.frame import DayOutput, Masked
 from brick_and_batch.sim.master import company_id
 from brick_and_batch.sim.state import State
 from brick_and_batch.world import people
@@ -196,98 +198,83 @@ def init_customers(world: World, state: State, counters: Counters) -> None:
         state.append_rows(GROUP, attrs)
 
 
+def _addresses(world: World, g: dict[str, np.ndarray], company: int, rows: np.ndarray) -> people.Addresses:
+    """Current addresses of state rows of one company."""
+    k = g["name_key"][rows]
+    industrial = (g["type"][rows] == BUSINESS) & (keyed_unit(world.seed, "customer.ind", k) < 0.5)
+    return people.addresses(
+        world.seed, COUNTRY_CODES[company - 1], k, g["addr_ver"][rows], industrial=industrial
+    )
+
+
 def render_addresses(world: World, g: dict[str, np.ndarray], idx: np.ndarray) -> dict[str, list]:
     """Only the current address of state rows idx (same values as :func:`render`)."""
-    seed = world.seed
-    out: dict[str, list] = {k: [None] * idx.size for k in ("street", "house_number", "postal_code", "city")}
-    comp = g["company"][idx]
-    for company in np.unique(comp):
-        sel = np.nonzero(comp == company)[0]
-        k = g["name_key"][idx][sel]
-        biz = g["type"][idx][sel] == BUSINESS
-        a = people.addresses(
-            seed,
-            COUNTRY_CODES[int(company) - 1],
-            k,
-            g["addr_ver"][idx][sel],
-            industrial=biz & (keyed_unit(seed, "customer.ind", k) < 0.5),
-        )
-        for j, i in enumerate(sel):
-            out["street"][i], out["house_number"][i] = a.street[j], a.house_number[j]
-            out["postal_code"][i], out["city"][i] = a.postal_code[j], a.city[j]
-    return out
+
+    def part(company: int, sel: np.ndarray) -> dict[str, pa.Array]:
+        a = _addresses(world, g, company, idx[sel])
+        return {
+            "street": a.street,
+            "house_number": a.house_number,
+            "postal_code": a.postal_code,
+            "city": a.city,
+        }
+
+    return {k: v.to_pylist() for k, v in by_group(g["company"][idx], part).items()}
 
 
 def render(
     world: World, g: dict[str, np.ndarray], idx: np.ndarray, modified: np.ndarray | None = None
 ) -> dict:
-    """All columns of erp.customer for state rows idx (grouped per company for name lists)."""
+    """All columns of erp.customer for state rows idx (rendered per company for its name lists).
+    Reads the state only, so blocks of customers can be rendered in threads."""
     seed = world.seed
-    n = idx.size
-    cols: dict[str, list] = {
-        k: [None] * n
-        for k in (
-            "first_name",
-            "last_name",
-            "company_name",
-            "vat_number",
-            "email",
-            "phone",
-            "street",
-            "house_number",
-            "postal_code",
-            "city",
-            "country_code",
-            "loyalty_card_number",
-        )
-    }
     ids = g["id"][idx]
     comp = g["company"][idx]
-    ctype = g["type"][idx]
-    for company in np.unique(comp):
-        sel = np.nonzero(comp == company)[0]
-        c = COUNTRY_CODES[int(company) - 1]
-        k = g["name_key"][idx][sel]  # names and addresses (equal to the id except for CRM prospects)
-        biz = ctype[sel] == BUSINESS
+
+    def part(company: int, sel: np.ndarray) -> dict[str, pa.Array]:
+        c = COUNTRY_CODES[company - 1]
+        rows = idx[sel]
+        k = g["name_key"][rows]  # names and addresses (equal to the id except for CRM prospects)
+        biz = g["type"][rows] == BUSINESS
+        cver = g["contact_ver"][rows]
         p = people.persons(seed, c, k)
-        a = people.addresses(
-            seed, c, k, g["addr_ver"][idx][sel], industrial=biz & (keyed_unit(seed, "customer.ind", k) < 0.5)
-        )
-        # business names and VAT numbers only for business rows (both are keyed per row)
-        bi = np.nonzero(biz)[0]
-        bn: list[str | None] = [None] * sel.size
-        vat: list[str | None] = [None] * sel.size
-        if bi.size:
-            for j, name, number in zip(
-                bi.tolist(),
-                people.business_names(seed, c, k[bi], [a.city[j] for j in bi.tolist()]),
-                people.vat_numbers(seed, c, k[bi]),
-            ):
-                bn[j], vat[j] = name, number
-        cver = g["contact_ver"][idx][sel]
-        domains = [people.company_domain(b) if b is not None else None for b in bn]
+        a = _addresses(world, g, company, rows)
+        # business names and VAT numbers only for business rows (both are keyed per row); position
+        # b.size of the business columns is null, for the private customers
+        b = np.nonzero(biz)[0]
+        at = np.full(sel.size, b.size)
+        at[b] = np.arange(b.size)
+
+        def business(values: pa.Array) -> pa.Array:
+            return pick(pa.concat_arrays([values, strings([None])]), at)
+
+        if b.size:
+            names = people.business_names(seed, c, k[b], a.city.take(pa.array(b)))
+            domains = business(people.company_domains(names))
+            vat = where(
+                keyed_unit(seed, "customer.has_vat", k) < 0.9, business(people.vat_numbers(seed, c, k[b]))
+            )
+        else:  # most small batches (moves, claims) are private customers only
+            names, domains, vat = strings([]), None, pa.nulls(sel.size, pa.string())
         mails = people.customer_emails(seed, p.first_name, p.last_name, k, cver, domains)  # same rule as CRM
-        phones = people.phones(seed, c, k, cver)
         has_mail = keyed_unit(seed, "customer.has_email", k, cver) < np.where(biz, 0.97, 0.85)
         has_phone = keyed_unit(seed, "customer.has_phone", k, cver) < np.where(biz, 0.95, 0.75)
-        has_vat = keyed_unit(seed, "customer.has_vat", k) < 0.9
-        card = loyalty_card_numbers(seed, ids[sel])
-        loyal = g["loyalty"][idx][sel]
-        for j, i in enumerate(sel):
-            cols["first_name"][i] = p.first_name[j]
-            cols["last_name"][i] = p.last_name[j]
-            cols["street"][i] = a.street[j]
-            cols["house_number"][i] = a.house_number[j]
-            cols["postal_code"][i] = a.postal_code[j]
-            cols["city"][i] = a.city[j]
-            cols["country_code"][i] = c
-            cols["email"][i] = mails[j] if has_mail[j] else None
-            cols["phone"][i] = phones[j] if has_phone[j] else None
-            if biz[j]:
-                cols["company_name"][i] = bn[j]
-                cols["vat_number"][i] = vat[j] if has_vat[j] else None
-            if loyal[j]:
-                cols["loyalty_card_number"][i] = f"BB{int(card[j])}"
+        card = join("BB", digits(loyalty_card_numbers(seed, ids[sel]), 10))
+        return {
+            "first_name": p.first_name,
+            "last_name": p.last_name,
+            "company_name": business(names),
+            "vat_number": vat,
+            "email": where(has_mail, mails),
+            "phone": where(has_phone, people.phones(seed, c, k, cver)),
+            "street": a.street,
+            "house_number": a.house_number,
+            "postal_code": a.postal_code,
+            "city": a.city,
+            "country_code": pick([c], np.zeros(sel.size, np.int64)),
+            "loyalty_card_number": where(g["loyalty"][rows], card),
+        }
+
     credit = g["credit"][idx]
     created_day = g["created"][idx].astype(np.int64)
     created_ts = local_instant(
@@ -297,14 +284,14 @@ def render(
         "customer_id": ids,
         "customer_number": customer_number(comp, seq_of_id(ids)),
         "company_id": company_id(comp),
-        "customer_type": ["BUSINESS" if t == BUSINESS else "PRIVATE" for t in ctype],
-        **cols,
+        "customer_type": pick(["PRIVATE", "BUSINESS"], g["type"][idx] == BUSINESS),
+        **by_group(comp, part),
         "home_store_id": Masked(g["home_store"][idx], g["home_store"][idx] == 0),
-        "customer_segment": [SEGMENTS[s] for s in g["segment"][idx]],
+        "customer_segment": pick(SEGMENTS, g["segment"][idx]),
         "credit_limit": Masked(np.maximum(credit, 0), credit < 0),
-        "payment_terms": [TERMS[t] for t in g["terms"][idx]],
+        "payment_terms": pick(TERMS, g["terms"][idx]),
         "is_blocked": g["blocked"][idx],
-        "customer_status": [STATUS[int(x)] for x in g["status"][idx]],
+        "customer_status": pick(STATUS, g["status"][idx]),
         "registered_on": created_day,
         "created_on": created_ts,
         "modified_on": created_ts if modified is None else modified,
@@ -336,7 +323,7 @@ def patch(world: World, g: dict[str, np.ndarray], idx: np.ndarray, modified: np.
     return {k: full[k] for k in PATCH_COLUMNS}
 
 
-RENDER_BLOCK = 250_000  # initial customers rendered per block
+RENDER_BLOCK = 100_000  # initial customers rendered per block
 
 
 def emit_initial(ctx: Context) -> None:
@@ -344,8 +331,11 @@ def emit_initial(ctx: Context) -> None:
     if ctx.state.meta.get("customers_emitted"):
         return
     n = ctx.state.size(GROUP)
-    for lo in range(0, n, RENDER_BLOCK):  # in blocks: the runner converts each to Arrow at once
-        ctx.out.add_rows("erp.customer", render(ctx.world, g, np.arange(lo, min(n, lo + RENDER_BLOCK))))
+
+    def block(lo: int, out: DayOutput) -> None:
+        out.add_rows("erp.customer", render(ctx.world, g, np.arange(lo, min(n, lo + RENDER_BLOCK))))
+
+    ctx.map_out(block, range(0, n, RENDER_BLOCK))  # in blocks: each is converted to Arrow at once
     ctx.state.meta["customers_emitted"] = True
 
 

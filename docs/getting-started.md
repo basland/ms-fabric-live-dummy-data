@@ -56,7 +56,7 @@ Defaults apply to a first install; later calls default to the installed values. 
 | Scale factor | Sales per day | Rows per year (approx.) | Typical capacity |
 |-------------:|--------------:|------------------------:|------------------|
 | 1 | ~3,000 | ~29 M | F2 |
-| 10 | ~30,000 | ~170 M | F2 (default 2-vCore notebook) |
+| 10 | ~30,000 | ~160 M | F2 (default 2-vCore notebook) |
 | 100 | ~300,000 | ~1.6 B | F8–F16 (the notebook asks for 16 vCores) |
 | 1,000 | ~3,000,000 | ~16 B | F8–F16 (16 vCores; 30 days of history by default) |
 
@@ -65,8 +65,7 @@ Tiers above 1,000 (up to 200,000, ~490 B store receipt lines a year) are documen
 [Scale factors](scale-factors.md); the current single-node engine is not suitable for them.
 
 A few million rows are master data and assortment (about 35,000 products in ~60 stores) and do
-not grow with the scale factor. See [benchmarks](decisions/0001-merge-and-partitioning.md) for
-measured runtimes.
+not grow with the scale factor. Measured runtimes are in [Fabric capacity](fabric-capacity.md).
 
 ## Day to day
 
@@ -77,13 +76,21 @@ measured runtimes.
 - Reruns of a day that is already generated do nothing.
 
 ```python
-brick_and_batch.status()  # in a notebook with the BrickAndBatch lakehouse attached
+brick_and_batch.status()  # in a notebook with the BrickAndBatch lakehouse as default lakehouse
 ```
+
+`status()` returns the locked parameters, the last completed date, how many days the data is behind,
+the lock (`None` when no run is active), the log of the last run and the row count of every table.
+Use `status(with_counts=False)` to skip the counts.
+
+`status()`, `upgrade()`, `uninstall()` and `reset()` need the package in the notebook session: run the
+`%pip install` cell first. `upgrade()`, `uninstall()` and `reset()` take a `lakehouse_name` when you
+did not use the default one.
 
 ## Run it locally
 
 ```bash
-pip install brick-and-batch      # or the wheel from the release
+pip install <wheel from the GitHub release>
 brick-and-batch run --target local_lakehouse --scale 1 --start 2025-01-01
 brick-and-batch status --target local_lakehouse
 ```
@@ -94,7 +101,8 @@ the tables can be read with Spark, DuckDB, Polars or deltalake.
 ## FAQ
 
 **How do I start over?** `brick_and_batch.reset(confirm=True)` deletes the `erp` and `crm` tables
-and the generator state; then run `install()` again (any parameters).
+and the generator state, and removes the schedule; then run `install()` again (any parameters). Other
+schemas in the lakehouse are left alone. It cannot be undone.
 
 **How do I change the dirty-data rate?** It is a locked parameter: reset and install again with the
 new rate. (The clean values underneath are the same for the same seed, so you can compare a clean
@@ -107,7 +115,11 @@ continued with another world: existing customers, products and stores would chan
 addresses and numbers on the next update.
 
 **How do I remove it?** `brick_and_batch.uninstall()` removes the schedule and the notebook;
-`uninstall(delete_lakehouse=True)` also deletes the lakehouse.
+the tables stay, and a later `install()` continues where the last run stopped.
+`uninstall(delete_lakehouse=True)` also deletes the lakehouse with everything in it.
+
+**`reset()` or `uninstall()` says a run is in progress.** Nothing is deleted under a running job. Wait
+for the run to finish, or cancel it in the Monitoring hub, and call it again.
 
 **A run failed or was cancelled halfway. Is my data corrupt?** No. Every chunk is committed with a
 progress record; on the next start, tables are restored to the last commit point before continuing.

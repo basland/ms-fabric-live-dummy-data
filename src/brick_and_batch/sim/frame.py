@@ -74,6 +74,12 @@ class DayOutput:
         if _length(columns):
             self.patches.setdefault(table, []).append(columns)
 
+    def extend(self, other: DayOutput) -> None:
+        """Append the parts of another output (work done in a thread), in order."""
+        for mine, theirs in ((self.rows, other.rows), (self.patches, other.patches)):
+            for table, parts in theirs.items():
+                mine.setdefault(table, []).extend(parts)
+
 
 def _length(columns: Columns) -> int:
     for v in columns.values():
@@ -91,6 +97,10 @@ def _column_array(col: Column, value: Any, n: int) -> pa.Array:
             raise ValueError(f"missing non-nullable column {col.name}")
         return pa.nulls(n, t)
     if isinstance(value, pa.Array):
+        if len(value) != n:
+            raise ValueError(f"column {col.name}: length {len(value)} != {n}")
+        if not col.nullable and value.null_count:
+            raise ValueError(f"column {col.name}: nulls in non-nullable column")
         return value.cast(t)
     mask = None
     if isinstance(value, Masked):

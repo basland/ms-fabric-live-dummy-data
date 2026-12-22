@@ -12,6 +12,9 @@ every worker simulates the day for its slices, keeps the new rows and hands back
 publishes its rows (dirty data) and writes them as Parquet files straight into the table folders;
 the runner commits those files, one Delta commit per table, so rows never travel between
 processes. Snapshots hold one state per slice.
+
+Within a slice the store day runs in blocks of stores, in threads when there are cores to spare
+(sim.pos); neither the blocks nor the threads change the data.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import contextlib
 import datetime as dt
 import json
 import multiprocessing as mp
+import os
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -40,6 +44,7 @@ SLICES = tuple(range(1, 9))  # one slice per company
 # relative work per company (share of rows at scale factor 10): largest first when assigning
 _WEIGHT = {1: 0.19, 2: 0.09, 3: 0.30, 4: 0.08, 5: 0.07, 6: 0.10, 7: 0.11, 8: 0.07}
 MARKER = "slices.json"
+MAX_THREADS = 4  # per simulation; measured: no gain beyond 4 (sim.pos store blocks)
 FILE_WRITERS = 4  # threads per worker writing Parquet files (pyarrow releases the GIL)
 
 Files = dict[str, list[DataFile]]  # table -> written, not yet committed files
@@ -55,6 +60,19 @@ def assign(workers: int) -> list[tuple[int, ...]]:
         groups[w].append(k)
         loads[w] += _WEIGHT[k]
     return [tuple(sorted(g)) for g in groups if g]
+
+
+def assign_threads(groups: list[tuple[int, ...]], cores: int) -> list[int]:
+    """Threads per worker for its store blocks: one each, and spare cores to the workers with the
+    most work per thread (a day takes as long as its slowest worker)."""
+    threads = [1] * len(groups)
+    load = [sum(_WEIGHT[k] for k in g) for g in groups]
+    for _ in range(cores - len(groups)):
+        open_ = [i for i, t in enumerate(threads) if t < MAX_THREADS]
+        if not open_:
+            break
+        threads[max(open_, key=lambda i: load[i] / threads[i])] += 1
+    return threads
 
 
 def _filter(cols: dict[str, Any], keep: np.ndarray) -> dict[str, Any]:
@@ -102,8 +120,11 @@ class SliceGroup:
         config: GeneratorConfig,
         slices: tuple[int, ...],
         snapshot: Path | None,
+        threads: int = 1,
     ) -> None:
         self.sims = {k: factory(config, companies=(k,)) for k in slices}
+        for sim in self.sims.values():
+            sim.threads = threads
         self.states = {
             k: State.load(snapshot / f"slice-{k}") if snapshot is not None else self.sims[k].initial_state()
             for k in slices
@@ -157,10 +178,15 @@ class SliceGroup:
 
 
 def _worker(
-    conn: Any, factory: Callable[..., Any], config: GeneratorConfig, slices: tuple[int, ...], snapshot: Any
+    conn: Any,
+    factory: Callable[..., Any],
+    config: GeneratorConfig,
+    slices: tuple[int, ...],
+    snapshot: Any,
+    threads: int,
 ):
     try:
-        group = SliceGroup(factory, config, slices, Path(snapshot) if snapshot else None)
+        group = SliceGroup(factory, config, slices, Path(snapshot) if snapshot else None, threads)
         conn.send(("ready", None))
         while True:
             cmd, arg = conn.recv()
@@ -193,17 +219,18 @@ class SlicePool:
         snapshot: Path | None,
     ) -> None:
         self.groups = assign(workers)
+        threads = assign_threads(self.groups, os.cpu_count() or 1)
         self._local: SliceGroup | None = None
         self._procs: list[tuple[Any, Any]] = []
         if len(self.groups) == 1:
-            self._local = SliceGroup(factory, config, self.groups[0], snapshot)
+            self._local = SliceGroup(factory, config, self.groups[0], snapshot, threads[0])
             return
         ctx = mp.get_context("spawn")
-        for slices in self.groups:
+        for slices, n_threads in zip(self.groups, threads):
             parent, child = ctx.Pipe()
             proc = ctx.Process(
                 target=_worker,
-                args=(child, factory, config, slices, str(snapshot) if snapshot else None),
+                args=(child, factory, config, slices, str(snapshot) if snapshot else None, n_threads),
                 daemon=True,
             )
             proc.start()

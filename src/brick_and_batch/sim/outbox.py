@@ -12,10 +12,12 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+import pyarrow as pa
 
 from brick_and_batch.schema.registry import TABLES
 from brick_and_batch.sim.context import Context
-from brick_and_batch.sim.frame import Masked
+from brick_and_batch.sim.frame import DayOutput, Masked
+from brick_and_batch.sim.state import State
 
 PREFIX = "ob:"
 RELEASE = "_release"
@@ -26,7 +28,7 @@ def _length(columns: dict[str, Any]) -> int:
     for v in columns.values():
         if isinstance(v, Masked):
             return len(v.values)
-        if isinstance(v, (np.ndarray, list, tuple)):
+        if isinstance(v, (np.ndarray, list, tuple, pa.Array)):
             return len(v)
     return 0
 
@@ -42,6 +44,8 @@ def _to_state(table: str, columns: dict[str, Any], n: int) -> dict[str, np.ndarr
             arr = np.empty(n, dtype=object)
             if v is None:
                 arr[:] = [None] * n
+            elif isinstance(v, pa.Array):
+                arr[:] = v.to_pylist()
             elif isinstance(v, Masked):
                 arr[:] = [None if m else x for x, m in zip(list(v.values), v.mask)]
             elif np.ndim(v) == 0:
@@ -65,26 +69,40 @@ def _to_state(table: str, columns: dict[str, Any], n: int) -> dict[str, np.ndarr
     return out
 
 
-def hold(ctx: Context, table: str, columns: dict[str, Any], release: np.ndarray) -> None:
-    """Emit rows due today now; keep the others until their release day."""
+def split(
+    today: int, out: DayOutput, table: str, columns: dict[str, Any], release: np.ndarray
+) -> dict[str, np.ndarray] | None:
+    """Emit rows due today into ``out``; return the others in the state layout (or ``None``)."""
     n = _length(columns)
     if n == 0:
-        return
+        return None
     release = np.broadcast_to(np.asarray(release, dtype=np.int64), (n,))
-    now = release <= ctx.ordinal
+    now = release <= today
     if now.all():
-        ctx.out.add_rows(table, columns)
-        return
+        out.add_rows(table, columns)
+        return None
     data = _to_state(table, columns, n)
     if now.any():
-        ctx.out.add_rows(table, _from_state({k: v[now] for k, v in data.items()}))
+        out.add_rows(table, _from_state({k: v[now] for k, v in data.items()}))
     later = {k: v[~now] for k, v in data.items()}
     later[RELEASE] = release[~now].astype(np.int64)
+    return later
+
+
+def keep(state: State, table: str, later: dict[str, np.ndarray]) -> None:
+    """Hold rows returned by :func:`split` in the state until their release day."""
     name = PREFIX + table
-    if ctx.state.group(name):
-        ctx.state.append_rows(name, later)
+    if state.group(name):
+        state.append_rows(name, later)
     else:
-        ctx.state.set_group(name, later)
+        state.set_group(name, later)
+
+
+def hold(ctx: Context, table: str, columns: dict[str, Any], release: np.ndarray) -> None:
+    """Emit rows due today now; keep the others until their release day."""
+    later = split(ctx.ordinal, ctx.out, table, columns, release)
+    if later is not None:
+        keep(ctx.state, table, later)
 
 
 def _from_state(data: dict[str, np.ndarray]) -> dict[str, Any]:

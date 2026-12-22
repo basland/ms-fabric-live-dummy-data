@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 import numpy as np
+import pyarrow as pa
 
+from brick_and_batch.core import text
 from brick_and_batch.core.rng import keyed_u64
 
 COMPANY_CODES = ("HQ", "NL", "BE", "DE", "AT", "CH", "CZ", "PL", "SE")
@@ -95,9 +97,16 @@ def allocate_headroom_ids(counters: Counters, table: str, company_index: int, n:
 # -- business numbers --------------------------------------------------------------------------
 
 
-def customer_number(company_index: Any, seq: Any) -> list[str]:
+def _company_numbers(prefixes: list[str | None], company_index: Any, seq: Any, width: int) -> pa.Array:
+    company, seq = np.broadcast_arrays(
+        np.atleast_1d(np.asarray(company_index, dtype=np.int64)), np.asarray(seq, dtype=np.int64)
+    )
+    return text.join(text.pick(prefixes, company), text.digits(seq, width))
+
+
+def customer_number(company_index: Any, seq: Any) -> pa.Array:
     """``C3-0012345``: company index and a 7-digit sequence (ten million customers per company)."""
-    return [f"C{int(c)}-{int(s):07d}" for c, s in np.broadcast(company_index, seq)]
+    return _company_numbers([f"C{c}-" for c in range(len(COMPANY_CODES))], company_index, seq, 7)
 
 
 def guest_customer_number(company_index: int) -> str:
@@ -130,10 +139,19 @@ def receipt_number(store_code: str, register: int, day: dt.date, seq: int) -> st
 
 
 def receipt_numbers(
-    store_codes: np.ndarray, registers: np.ndarray, day: dt.date, seqs: np.ndarray
-) -> list[str]:
-    d = f"{day:%Y%m%d}"
-    return [f"{s}-{int(r):02d}-{d}-{int(q):05d}" for s, r, q in zip(store_codes, registers, seqs)]
+    store_codes: Sequence[str], stores: np.ndarray, registers: np.ndarray, day: dt.date, seqs: np.ndarray
+) -> pa.Array:
+    """:func:`receipt_number` of many receipts as an Arrow array; ``stores`` index ``store_codes``."""
+    registers = np.asarray(registers, dtype=np.int64)
+    seqs = np.asarray(seqs, dtype=np.int64)
+    # one prefix per store and register (there are few), then the sequence number
+    width = int(registers.max(initial=0)) + 1
+    key = np.asarray(stores, dtype=np.int64) * width + registers
+    used = np.flatnonzero(np.bincount(key))
+    prefixes = pa.array(
+        [f"{store_codes[k // width]}-{k % width:02d}-{day:%Y%m%d}-" for k in used.tolist()], pa.string()
+    )
+    return text.join(text.pick(prefixes, np.searchsorted(used, key)), text.digits(seqs, 5))
 
 
 def store_code(country: str, number: int) -> str:
@@ -151,9 +169,9 @@ def supplier_number(seq: Any) -> list[str]:
 QUOTE_YEAR = 10**7  # quote numbers are stored as year * QUOTE_YEAR + sequence
 
 
-def crm_account_number(company_index: Any, seq: Any) -> list[str]:
+def crm_account_number(company_index: Any, seq: Any) -> pa.Array:
     """``ACC-DE-0000123`` (per company)."""
-    return [f"ACC-{COMPANY_CODES[int(c)]}-{int(s):07d}" for c, s in np.broadcast(company_index, seq)]
+    return _company_numbers([f"ACC-{code}-" for code in COMPANY_CODES], company_index, seq, 7)
 
 
 def quote_number(company_index: Any, stored: Any) -> list[str]:
@@ -180,7 +198,13 @@ def keyed_permutation(seed: int, name: str, x: Any, space: int) -> np.ndarray:
     while math.gcd(a, space) != 1:
         a += 2
     b = int(keyed_u64(seed, f"{name}.offset")[0]) % space
-    return ((x.astype(object) * a + b) % space).astype(np.int64)  # Python ints: no overflow
+    if space > 2**41:
+        return ((x.astype(object) * a + b) % space).astype(np.int64)  # Python ints: no overflow
+    # multiply by 20 bits of ``a`` at a time: every intermediate value stays below 2**63
+    r = np.zeros_like(x)
+    for shift in (40, 20, 0):
+        r = ((r << 20) + x * (a >> shift & 0xFFFFF)) % space
+    return (r + b) % space
 
 
 def person_number(keys: Any, space: int) -> np.ndarray:
@@ -208,15 +232,11 @@ def sku_numbers(seed: int, index: Any) -> np.ndarray:
 # -- GUIDs ---------------------------------------------------------------------------------------
 
 
-def guids(seed: int, name: str, keys: Any) -> list[str]:
+def guids(seed: int, name: str, keys: Any) -> pa.Array:
     """Deterministic RFC 4122 version-4-style GUIDs from keyed hashes."""
     keys = np.asarray(keys, dtype=np.int64)
-    hi = keyed_u64(seed, f"guid.hi.{name}", keys)
-    lo = keyed_u64(seed, f"guid.lo.{name}", keys)
-    out = []
-    for h, low in zip(hi.tolist(), lo.tolist()):
-        h = (h & ~(0xF << 12)) | (0x4 << 12)  # version 4
-        low = (low & ~(0x3 << 62)) | (0x2 << 62)  # variant 10
-        x = f"{h:016x}{low:016x}"
-        out.append(f"{x[0:8]}-{x[8:12]}-{x[12:16]}-{x[16:20]}-{x[20:32]}")
-    return out
+    hi = np.broadcast_to(keyed_u64(seed, f"guid.hi.{name}", keys), keys.shape)
+    lo = np.broadcast_to(keyed_u64(seed, f"guid.lo.{name}", keys), keys.shape)
+    hi = (hi & np.uint64(0xFFFFFFFFFFFF0FFF)) | np.uint64(0x4000)  # version 4
+    lo = (lo & np.uint64(0x3FFFFFFFFFFFFFFF)) | np.uint64(0x8000000000000000)  # variant 10
+    return text.guid_text(hi, lo)

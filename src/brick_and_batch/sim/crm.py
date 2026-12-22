@@ -21,10 +21,12 @@ import datetime as dt
 import math
 
 import numpy as np
+import pyarrow as pa
 
 from brick_and_batch.core.calendar import is_working_day
 from brick_and_batch.core.clock import US_PER_DAY, US_PER_MINUTE, US_PER_SECOND, local_instant
 from brick_and_batch.core.ids import (
+    ID_BLOCK,
     NAME_KEY_OFFSET,
     QUOTE_YEAR,
     allocate_ids_by_company,
@@ -39,11 +41,12 @@ from brick_and_batch.core.ids import (
 )
 from brick_and_batch.core.money import float_to_units, line_amount, percent_of, vat_from_gross
 from brick_and_batch.core.rng import keyed_int, keyed_u64, keyed_unit, keyed_weighted
+from brick_and_batch.core.text import by_group, join, pick, where
 from brick_and_batch.schema.option_sets import OPTION_SETS
 from brick_and_batch.sim import customers as cust
 from brick_and_batch.sim import outbox
 from brick_and_batch.sim.context import Context
-from brick_and_batch.sim.frame import Masked
+from brick_and_batch.sim.frame import DayOutput, Masked
 from brick_and_batch.sim.master import office_time
 from brick_and_batch.sim.prices import current_prices
 from brick_and_batch.sim.reference import vat_units
@@ -123,10 +126,10 @@ def project_names(seed: int, opportunity_ids: np.ndarray) -> list[str]:
     return [f"Project {int(n):08d}" for n in out]
 
 
-def _country_text(seed: int, country: str, keys: np.ndarray) -> list[str]:
+def _country_text(seed: int, country: str, keys: np.ndarray) -> pa.Array:
     opts = COUNTRY_TEXT[country]
-    pick = keyed_weighted(seed, "crm.country.text", [0.7] + [0.3 / (len(opts) - 1)] * (len(opts) - 1), keys)
-    return [opts[int(i)] for i in pick]
+    chosen = keyed_weighted(seed, "crm.country.text", [0.7] + [0.3 / (len(opts) - 1)] * (len(opts) - 1), keys)
+    return pick(opts, chosen)
 
 
 # -- users ----------------------------------------------------------------------------------------
@@ -157,14 +160,9 @@ def _users(ctx: Context) -> dict[str, np.ndarray]:
     for c in range(1, 9):
         m = np.nonzero(company == c)[0]
         p = people.persons(ctx.seed, COUNTRY_CODES[c - 1], ids[m], salt="crm.user")
-        for i, j in enumerate(m):
-            full.append(
-                (
-                    j,
-                    f"{p.first_name[i]} {p.last_name[i]}",
-                    f"{people.ascii_slug(p.first_name[i])}.{people.ascii_slug(p.last_name[i])}@brickandbatch.example",
-                )
-            )
+        for j, first, last in zip(m.tolist(), p.first_name.to_pylist(), p.last_name.to_pylist()):
+            mail = f"{people.ascii_slug(first)}.{people.ascii_slug(last)}@brickandbatch.example"
+            full.append((j, f"{first} {last}", mail))
     full.sort()
     created = office_time(
         ctx.seed, "crm.user.created", np.full(ids.size, dt.date(2015, 1, 5).toordinal()), ids
@@ -244,111 +242,132 @@ def _acc_group(ctx: Context) -> dict[str, np.ndarray]:
     return g
 
 
-def _emit_accounts(
-    ctx, company, account_ids, name_keys, customer_ids, owners, relationship, created_ts, release, erp_numbers
-):
-    seed = ctx.seed
-    n = account_ids.size
-    names, street, postal, city, country, phone, email, web, domains = ([None] * n for _ in range(9))
-    for c in np.unique(company):
-        m = np.nonzero(company == c)[0]
-        cc = COUNTRY_CODES[int(c) - 1]
-        k = name_keys[m]
-        a = people.addresses(seed, cc, k, 0, industrial=keyed_unit(seed, "customer.ind", k) < 0.5)
-        bn = people.business_names(seed, cc, k, a.city)
-        ph = people.phones(seed, cc, k, 0)
-        txt = _country_text(seed, cc, account_ids[m])
-        for j, i in enumerate(m.tolist()):
-            names[i] = bn[j]
-            street[i] = f"{a.street[j]} {a.house_number[j]}"
-            postal[i] = a.postal_code[j]
-            city[i] = a.city[j]
-            country[i] = txt[j]
-            phone[i] = ph[j]
-            dom = domains[i] = people.company_domain(bn[j])
-            email[i] = f"info@{dom}"
-            web[i] = f"www.{dom}"
+JOB_TITLES = (
+    "Owner",
+    "Managing Director",
+    "Purchasing",
+    "Project Manager",
+    "Site Manager",
+    "Office Manager",
+    "Foreman",
+)
 
-    industry = (100000000 + keyed_int(seed, "crm.industry", 0, 7, name_keys)).astype(np.int64)
-    seq = account_ids % 10**11
-    outbox.hold(
-        ctx,
-        "crm.account",
-        {
-            "account_id": account_ids,
-            "account_guid": guids(seed, "account", account_ids),
-            "account_number": crm_account_number(company, seq),
+
+def _account_details(seed: int, company: np.ndarray, name_keys: np.ndarray) -> dict[str, pa.Array]:
+    """Name, address and contact details of accounts, rendered from their name keys."""
+
+    def part(c: int, rows: np.ndarray) -> dict[str, pa.Array]:
+        cc, k = COUNTRY_CODES[c - 1], name_keys[rows]
+        a = people.addresses(seed, cc, k, 0, industrial=keyed_unit(seed, "customer.ind", k) < 0.5)
+        names = people.business_names(seed, cc, k, a.city)
+        return {
             "name": names,
-            "erp_customer_number": erp_numbers,
-            "relationship_type": relationship,
-            "industry_code": industry,
-            "address_line1": street,
-            "postal_code": postal,
-            "city": city,
-            "country": country,
-            "phone": phone,
-            "email": email,
-            "website": web,
-            "owner_id": owners,
-            "statecode": np.zeros(n, np.int64),
-            "created_on": created_ts,
-            "modified_on": created_ts,
-        },
-        release,
+            "address_line1": join(a.street, " ", a.house_number),
+            "postal_code": a.postal_code,
+            "city": a.city,
+            "phone": people.phones(seed, cc, k, 0),
+            "domain": people.company_domains(names),
+        }
+
+    return by_group(company, part)
+
+
+def _contact_counts(seed: int, account_ids: np.ndarray) -> np.ndarray:
+    """1-4 contacts per account."""
+    return 1 + keyed_int(seed, "crm.contacts", 0, 4, account_ids)
+
+
+def _new_accounts(
+    seed: int, company, account_ids, name_keys, contact_ids, owners, relationship, created_ts, erp_numbers
+) -> tuple[dict, dict]:
+    """Columns of new accounts and of their contacts (``contact_ids``: see :func:`_contact_counts`).
+    Reads no state, so blocks of accounts can be rendered in threads."""
+    n = account_ids.size
+    details = _account_details(seed, company, name_keys)
+    domain = details.pop("domain")
+    countries = by_group(
+        company, lambda c, rows: {"country": _country_text(seed, COUNTRY_CODES[c - 1], account_ids[rows])}
     )
-    # 1-4 contacts per account
-    k_contacts = 1 + keyed_int(seed, "crm.contacts", 0, 4, account_ids)
-    acc_rep = np.repeat(np.arange(n), k_contacts)
-    contact_ids = allocate_ids_by_company(ctx.state.counters, "crm.contact", company[acc_rep])
+    accounts = {
+        "account_id": account_ids,
+        "account_guid": guids(seed, "account", account_ids),
+        "account_number": crm_account_number(company, account_ids % ID_BLOCK),
+        "erp_customer_number": erp_numbers,
+        "relationship_type": relationship,
+        "industry_code": (100000000 + keyed_int(seed, "crm.industry", 0, 7, name_keys)).astype(np.int64),
+        **details,
+        **countries,
+        "email": join("info@", domain),
+        "website": join("www.", domain),
+        "owner_id": owners,
+        "statecode": np.zeros(n, np.int64),
+        "created_on": created_ts,
+        "modified_on": created_ts,
+    }
+    acc_rep = np.repeat(np.arange(n), _contact_counts(seed, account_ids))
     nc = acc_rep.size
-    first, last, mail, mobile, title = ([None] * nc for _ in range(5))
-    for c in np.unique(company):
-        m = np.nonzero(company[acc_rep] == c)[0]
-        cc = COUNTRY_CODES[int(c) - 1]
-        # the first contact is the person behind the business (same key as the ERP contact)
-        first_contact = np.r_[True, np.diff(acc_rep[m]) != 0]
-        keys = np.where(first_contact, name_keys[acc_rep[m]], contact_ids[m])
-        p = people.persons(seed, cc, keys)
-        doms = [domains[a] for a in acc_rep[m].tolist()]
-        # the person behind the business has the e-mail the ERP gives the customer (same rule)
-        mails = people.customer_emails(seed, p.first_name, p.last_name, keys, 0, doms)
-        ph = people.phones(seed, cc, contact_ids[m], 1)
-        titles = [
-            "Owner",
-            "Managing Director",
-            "Purchasing",
-            "Project Manager",
-            "Site Manager",
-            "Office Manager",
-            "Foreman",
-        ]
-        tsel = keyed_int(seed, "crm.contact.title", 0, len(titles), contact_ids[m])
-        for j, i in enumerate(m.tolist()):
-            first[i] = p.first_name[j]
-            last[i] = p.last_name[j]
-            mail[i] = mails[j]
-            mobile[i] = ph[j]
-            title[i] = "Owner" if first_contact[j] else titles[int(tsel[j])]
-    outbox.hold(
-        ctx,
-        "crm.contact",
-        {
-            "contact_id": contact_ids,
-            "contact_guid": guids(seed, "contact", contact_ids),
-            "parent_account_id": account_ids[acc_rep],
-            "first_name": first,
-            "last_name": last,
-            "job_title": title,
-            "email": mail,
-            "mobile_phone": mobile,
-            "is_loyalty_member": np.zeros(acc_rep.size, bool),
-            "owner_id": Masked(owners[acc_rep], np.zeros(acc_rep.size, bool)),
-            "statecode": np.zeros(acc_rep.size, np.int64),
-            "created_on": created_ts[acc_rep] + US_PER_MINUTE,
-            "modified_on": created_ts[acc_rep] + US_PER_MINUTE,
-        },
-        release[acc_rep],
-    )
+    first_contact = np.r_[True, np.diff(acc_rep) != 0][:nc]
+    # the first contact is the person behind the business (same key as the ERP contact)
+    keys = np.where(first_contact, name_keys[acc_rep], contact_ids)
+    contact_domain = domain.take(pa.array(acc_rep))
+
+    def person(c: int, rows: np.ndarray) -> dict[str, pa.Array]:
+        cc = COUNTRY_CODES[c - 1]
+        p = people.persons(seed, cc, keys[rows])
+        return {
+            "first_name": p.first_name,
+            "last_name": p.last_name,
+            # the person behind the business has the e-mail the ERP gives the customer (same rule)
+            "email": people.customer_emails(
+                seed, p.first_name, p.last_name, keys[rows], 0, contact_domain.take(pa.array(rows))
+            ),
+            "mobile_phone": people.phones(seed, cc, contact_ids[rows], 1),
+        }
+
+    title = keyed_int(seed, "crm.contact.title", 0, len(JOB_TITLES), contact_ids)
+    contacts = {
+        "contact_id": contact_ids,
+        "contact_guid": guids(seed, "contact", contact_ids),
+        "parent_account_id": account_ids[acc_rep],
+        **by_group(company[acc_rep], person),
+        "job_title": pick(JOB_TITLES, np.where(first_contact, 0, title)),
+        "is_loyalty_member": np.zeros(nc, bool),
+        "owner_id": owners[acc_rep],
+        "statecode": np.zeros(nc, np.int64),
+        "created_on": created_ts[acc_rep] + US_PER_MINUTE,
+        "modified_on": created_ts[acc_rep] + US_PER_MINUTE,
+    }
+    return accounts, contacts
+
+
+def _emit_accounts(
+    ctx: Context, company, account_ids, name_keys, owners, relationship, created_ts, erp_numbers
+) -> tuple[np.ndarray, np.ndarray]:
+    """New accounts with their contacts, rendered in blocks. Returns the contact ids and the
+    account position per contact."""
+    counts = _contact_counts(ctx.seed, account_ids)
+    acc_rep = np.repeat(np.arange(account_ids.size), counts)
+    contact_ids = allocate_ids_by_company(ctx.state.counters, "crm.contact", company[acc_rep])
+    ends = np.r_[0, np.cumsum(counts)]
+
+    def block(lo: int, out: DayOutput) -> None:
+        hi = min(lo + ACCOUNT_BLOCK, account_ids.size)
+        b = slice(lo, hi)
+        accounts, contacts = _new_accounts(
+            ctx.seed,
+            company[b],
+            account_ids[b],
+            name_keys[b],
+            contact_ids[ends[lo] : ends[hi]],
+            owners[b],
+            relationship[b],
+            created_ts[b],
+            erp_numbers[b],
+        )
+        out.add_rows("crm.account", accounts)
+        out.add_rows("crm.contact", contacts)
+
+    ctx.map_out(block, range(0, account_ids.size, ACCOUNT_BLOCK))
     return contact_ids, acc_rep
 
 
@@ -358,41 +377,20 @@ def account_patch(
     company: np.ndarray,
     name_keys: np.ndarray,
     owners: np.ndarray,
-    erp_numbers: list,
+    erp_numbers: pa.Array,
     relationship: np.ndarray,
     ts: np.ndarray,
 ) -> None:
     """Patch accounts (full mutable column set, contact details re-rendered from keys)."""
-    seed = ctx.seed
-    street, postal, city, phone, email = (
-        [None] * account_ids.size,
-        [None] * account_ids.size,
-        [None] * account_ids.size,
-        [None] * account_ids.size,
-        [None] * account_ids.size,
-    )
-    for c in np.unique(company):
-        m = np.nonzero(company == c)[0]
-        cc = COUNTRY_CODES[int(c) - 1]
-        k = name_keys[m]
-        a = people.addresses(seed, cc, k, 0, industrial=keyed_unit(seed, "customer.ind", k) < 0.5)
-        bn = people.business_names(seed, cc, k, a.city)
-        ph = people.phones(seed, cc, k, 0)
-        for j, i in enumerate(m):
-            street[i] = f"{a.street[j]} {a.house_number[j]}"
-            postal[i], city[i], phone[i] = a.postal_code[j], a.city[j], ph[j]
-            email[i] = f"info@{people.company_domain(bn[j])}"
+    details = _account_details(ctx.seed, company, name_keys)
     ctx.out.add_patches(
         "crm.account",
         {
             "account_id": account_ids,
             "erp_customer_number": erp_numbers,
             "relationship_type": relationship,
-            "address_line1": street,
-            "postal_code": postal,
-            "city": city,
-            "phone": phone,
-            "email": email,
+            **{k: details[k] for k in ("address_line1", "postal_code", "city", "phone")},
+            "email": join("info@", details["domain"]),
             "owner_id": owners,
             "statecode": np.zeros(account_ids.size, np.int64),
             "modified_on": ts,
@@ -401,7 +399,7 @@ def account_patch(
     )
 
 
-ACCOUNT_BLOCK = 100_000  # accounts (and their contacts) rendered per block
+ACCOUNT_BLOCK = 50_000  # accounts (and their contacts) rendered per block
 
 
 def sync_accounts(ctx: Context) -> None:
@@ -435,21 +433,16 @@ def sync_accounts(ctx: Context) -> None:
     owners = _owner(ctx, company, ids, "crm.account.owner")
     seq = g["id"][idx] % 10**11
     has_number = keyed_unit(ctx.seed, "crm.erp.number", ids) >= 0.05
-    numbers = [n if h else None for n, h in zip(customer_number(company, seq), has_number)]
-    for lo in range(0, idx.size, ACCOUNT_BLOCK):  # day one: in blocks, each converted to Arrow at once
-        b = slice(lo, lo + ACCOUNT_BLOCK)
-        _emit_accounts(
-            ctx,
-            company[b],
-            ids[b],
-            g["name_key"][idx[b]],
-            g["id"][idx[b]],
-            owners[b],
-            np.ones(ids[b].size, np.int64),
-            ts[b],
-            np.full(ids[b].size, d),
-            numbers[b],
-        )
+    _emit_accounts(
+        ctx,
+        company,
+        ids,
+        g["name_key"][idx],
+        owners,
+        np.ones(ids.size, np.int64),
+        ts,
+        where(has_number, customer_number(company, seq)),
+    )
     ctx.state.append_rows(
         ACCOUNTS,
         {
@@ -491,7 +484,7 @@ def _former_customers(ctx: Context) -> None:
         acc["company"][closed],
         acc["name_key"][closed],
         acc["owner"][closed],
-        [n if k else None for n, k in zip(numbers, known)],
+        where(known, numbers),
         np.full(closed.size, FORMER_CUSTOMER, np.int64),
         ts,
     )
@@ -573,37 +566,29 @@ def leads(ctx: Context) -> None:
                 keyed_int(ctx.seed, "crm.lead.dday", 3, 31, ids),
             )
             ts = local_instant(np.full(n, d), keyed_int(ctx.seed, "crm.lead.time", 8 * 3600, 18 * 3600, ids))
-            cols = {
-                k: []
-                for k in ("first_name", "last_name", "company_name", "email", "phone", "city", "country")
-            }
-            order_idx = []
-            for c in np.unique(company):
-                m = np.nonzero(company == c)[0]
-                cc = COUNTRY_CODES[int(c) - 1]
+
+            def lead(c: int, rows: np.ndarray) -> dict[str, pa.Array]:
+                cc = COUNTRY_CODES[c - 1]
                 # the lead is rendered from the name key its prospect account and ERP customer keep
-                k = ids[m] + NAME_KEY_OFFSET
+                k = ids[rows] + NAME_KEY_OFFSET
                 p = people.persons(ctx.seed, cc, k)
                 a = people.addresses(
                     ctx.seed, cc, k, 0, industrial=keyed_unit(ctx.seed, "customer.ind", k) < 0.5
                 )
-                bn = people.business_names(ctx.seed, cc, k, a.city)
-                mails = people.customer_emails(
-                    ctx.seed, p.first_name, p.last_name, k, 0, [people.company_domain(b) for b in bn]
-                )
-                ph = people.phones(ctx.seed, cc, k, 0)
-                txt = _country_text(ctx.seed, cc, ids[m])
-                for j, i in enumerate(m):
-                    order_idx.append(i)
-                    cols["first_name"].append(p.first_name[j])
-                    cols["last_name"].append(p.last_name[j])
-                    cols["company_name"].append(bn[j])
-                    cols["email"].append(mails[j])
-                    cols["phone"].append(ph[j])
-                    cols["city"].append(a.city[j])
-                    cols["country"].append(txt[j])
-            perm = np.argsort(np.array(order_idx))
-            cols = {k: [v[i] for i in perm] for k, v in cols.items()}
+                names = people.business_names(ctx.seed, cc, k, a.city)
+                return {
+                    "first_name": p.first_name,
+                    "last_name": p.last_name,
+                    "company_name": names,
+                    "email": people.customer_emails(
+                        ctx.seed, p.first_name, p.last_name, k, 0, people.company_domains(names)
+                    ),
+                    "phone": people.phones(ctx.seed, cc, k, 0),
+                    "city": a.city,
+                    "country": _country_text(ctx.seed, cc, ids[rows]),
+                }
+
+            cols = by_group(company, lead)
             topics = [
                 "Renovation project",
                 "New build",
@@ -616,10 +601,8 @@ def leads(ctx: Context) -> None:
                 "Apartment complex",
                 "School maintenance",
             ]
-            subj = [
-                f"{topics[int(t)]} {cols['city'][i]}"
-                for i, t in enumerate(keyed_int(ctx.seed, "crm.lead.topic", 0, len(topics), ids))
-            ]
+            topic = keyed_int(ctx.seed, "crm.lead.topic", 0, len(topics), ids)
+            subj = join(pick(topics, topic), " ", cols["city"])
             ctx.out.add_rows(
                 "crm.lead",
                 {
@@ -656,12 +639,10 @@ def leads(ctx: Context) -> None:
                 company,
                 acc_ids[q],
                 g["id"][qi] + NAME_KEY_OFFSET,
-                np.zeros(qi.size, np.int64),
                 g["owner"][qi],
                 np.full(qi.size, 2),
                 ts[q] + US_PER_MINUTE,
-                np.full(qi.size, d),
-                [None] * qi.size,
+                pa.nulls(qi.size, pa.string()),
             )
             ctx.state.append_rows(
                 ACCOUNTS,

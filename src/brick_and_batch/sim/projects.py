@@ -10,11 +10,13 @@ orders; project orders count as purchases of the customer (no dormancy while the
 from __future__ import annotations
 
 import numpy as np
+import pyarrow as pa
 
 from brick_and_batch.core.calendar import is_working_day
 from brick_and_batch.core.clock import local_instant
 from brick_and_batch.core.ids import allocate_ids_by_company, customer_number, seq_of_id
 from brick_and_batch.core.rng import keyed_int, keyed_unit
+from brick_and_batch.core.text import by_group
 from brick_and_batch.sim import crm
 from brick_and_batch.sim import customers as cust
 from brick_and_batch.sim.context import Context
@@ -202,16 +204,13 @@ def daily(ctx: Context) -> None:
 
 
 def _address_columns(ctx: Context, company: np.ndarray, opps: np.ndarray) -> dict[str, list]:
-    out = {
-        "street": [None] * opps.size,
-        "house_number": [None] * opps.size,
-        "postal_code": [None] * opps.size,
-        "city": [None] * opps.size,
-    }
-    for c in np.unique(company):
-        m = np.nonzero(company == c)[0]
-        a = people.addresses(ctx.seed, COUNTRY_CODES[int(c) - 1], opps[m], 0, salt="project.site")
-        for j, i in enumerate(m):
-            out["street"][i], out["house_number"][i] = a.street[j], a.house_number[j]
-            out["postal_code"][i], out["city"][i] = a.postal_code[j], a.city[j]
-    return out
+    def part(c: int, rows: np.ndarray) -> dict[str, pa.Array]:
+        a = people.addresses(ctx.seed, COUNTRY_CODES[c - 1], opps[rows], 0, salt="project.site")
+        return {
+            "street": a.street,
+            "house_number": a.house_number,
+            "postal_code": a.postal_code,
+            "city": a.city,
+        }
+
+    return {k: v.to_pylist() for k, v in by_group(company, part).items()}

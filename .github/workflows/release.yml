@@ -22,7 +22,10 @@ jobs:
           test "v${version}" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != package ${version}"; exit 1; }
       - run: ruff check . && ruff format --check .
       - run: brick-and-batch docs --check
-      - run: pytest
+      - name: Tests, including the golden fingerprints of this platform
+        run: pytest
+        env:
+          REQUIRE_GOLDEN: "1"
       - run: python -m build
       - run: twine check dist/*
       - name: Test the built wheel in a clean environment
