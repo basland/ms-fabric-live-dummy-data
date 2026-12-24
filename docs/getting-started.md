@@ -14,8 +14,27 @@ import urllib.request
 
 URL = "https://raw.githubusercontent.com/basland/ms-fabric-live-dummy-data/main/fabric_setup.py"
 exec(urllib.request.urlopen(URL).read().decode())
-setup(scale_factor=1)
+setup(
+    # Locked after the first install
+    scale_factor=1,  # volume: 1, 10, 100 or 1000 (1 is about 3,000 sales a day)
+    history_start_date="2024-01-01",  # first day of the backfill (YYYY-MM-DD), which runs up to yesterday
+    # dirty_data_rate=0.01,  # 0 = clean, 1 = lots of garbage
+    # seed=42,  # another seed gives another set of customers, stores and sales
+    # Optional: remove the first # on a line to change the default shown
+    # lakehouse_name="BrickAndBatch",  # lakehouse to create or reuse
+    # schedule_time="02:00",  # daily run, Europe/Amsterdam
+    # run_now=True,  # False: do not start the backfill right away
+    # vcores=2,  # notebook size: 2, 4, 8, 16, 32 or 64 (default 16 from scale factor 100 on)
+    # workers=1,  # parallel processes, at most 8 (default one per vCore from scale factor 10 on)
+    # version="latest",  # a release such as "0.1.0", or "main" for the development version
+    # reset=False,  # True DELETES all generated data and starts over
+)
 ```
+
+`history_start_date` is the first day of the backfill: the seed run generates every day from that date up
+to yesterday, and the daily schedule continues from there. An earlier date means a longer seed run and more
+storage. It is locked after the install (see [Parameters](#parameters)). Leave the line out to use the
+default, or to keep the installed date when you update an existing installation.
 
 The cell loads [fabric_setup.py](../fabric_setup.py) from GitHub. `setup()` downloads the package and calls
 `brick_and_batch.install()` with the options you give it; nothing has to be uploaded or installed with
@@ -44,7 +63,7 @@ its content differs from the installed one.
 |-----------|---------|---------|
 | `seed` | `42` | Same seed and parameters give identical data. |
 | `scale_factor` | `1` | About 3,000 sales a day across the group at 1. Tiers: 1, 10, 100, 1000; maximum 200,000. |
-| `history_start_date` | January 1, two years ago (30 days ago above scale factor 1,000) | First business day of the generated history: from the first day every company has a store and the range exists (2009-01-01 for seed 42) up to 2040. |
+| `history_start_date` | January 1, two years ago (30 days ago above scale factor 1,000) | First day of the backfill: from the first day every company has a store and the range exists (2009-01-01 for seed 42) up to 2040. |
 | `dirty_data_rate` | `0.01` | 0 = perfectly clean, 1 = lots of typos, format variants, placeholders and duplicates. |
 | `lakehouse_name` | `"BrickAndBatch"` | Lakehouse to create or reuse (must have schemas enabled). |
 | `schedule_time` | `"02:00"` | Daily run time (Europe/Amsterdam), `HH:mm`. |

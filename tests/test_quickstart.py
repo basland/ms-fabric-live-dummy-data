@@ -1,5 +1,6 @@
 """The one-cell setup: it downloads the right version, installs it and is the same everywhere."""
 
+import inspect
 import json
 import re
 import subprocess
@@ -7,6 +8,8 @@ import sys
 from pathlib import Path
 
 import pytest
+
+from brick_and_batch.fabric.manage import install
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOK = ROOT / "notebooks" / "install_brick_and_batch.ipynb"
@@ -71,6 +74,25 @@ def test_setup_picks_the_version_and_passes_the_options():
         ["tags/v0.1.0", {}],
         ["heads/main", {}],
     ]
+
+
+def test_the_cell_sets_the_start_of_the_backfill():
+    driver = DRIVER.replace("exec(sys.argv[4])", "exec(sys.argv[4].replace('setup(', 'CELL = setup(', 1))")
+    driver = driver.replace("print(json.dumps(results))", "print(json.dumps(CELL))")
+    out = subprocess.run(
+        [sys.executable, "-c", driver, str(SCRIPT), "", "[]", _cell()], capture_output=True, text=True
+    )
+    assert out.returncode == 0, out.stderr
+    options = json.loads(out.stdout.splitlines()[-1])[1]
+    assert options == {"scale_factor": 1, "history_start_date": "2024-01-01"}
+
+
+def test_the_cell_lists_every_option():
+    internal = {"client", "files_factory", "workspace_id", "log"}
+    options = {*inspect.signature(install).parameters, "version"} - internal
+    listed = re.findall(r"^    (?:# )?(\w+)=", _cell(), re.M)
+    assert sorted(listed) == sorted(options)
+    compile(re.sub(r"^    # (?=\w+=)", "    ", _cell(), flags=re.M), "cell", "exec")
 
 
 def test_setup_uses_main_until_there_is_a_release():

@@ -5,10 +5,11 @@ Paste this into an empty Python notebook in the workspace and run it:
     import urllib.request
     URL = "https://raw.githubusercontent.com/basland/ms-fabric-live-dummy-data/main/fabric_setup.py"
     exec(urllib.request.urlopen(URL).read().decode())
-    setup(scale_factor=1)
+    setup(scale_factor=1, history_start_date="2024-01-01")
 
 ``setup()`` downloads the package from GitHub and calls ``brick_and_batch.install()``. It needs only
-the Python standard library and no ``%pip``. Running it again updates the installation.
+the Python standard library and no ``%pip``. ``history_start_date`` is the first day of the
+backfill. Running it again updates the installation.
 """
 
 import importlib

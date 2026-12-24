@@ -33,7 +33,8 @@ First version of Brick & Batch (world version 1).
 - `reset()` and `uninstall()` refuse to delete anything under a running job; `reset()` also removes the
   schedule, so no nightly run starts without state; `status()` reports when nothing is installed.
 - One-cell setup for Fabric (`fabric_setup.py`): downloads the package from GitHub and installs it,
-  without uploads or `%pip`.
+  without uploads or `%pip`. The cell lists every option, including the first day of
+  the backfill.
 - Needs deltalake 1.1 or newer (the managed Fabric notebook has 1.5).
 - CI (lint, tests on Python 3.10-3.13, Fabric pins, the oldest supported deltalake, wheel, Spark, docs
   drift) and a release workflow.
